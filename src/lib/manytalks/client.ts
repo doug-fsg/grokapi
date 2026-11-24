@@ -4,6 +4,8 @@ type MtClient = {
   token: string;
 };
 
+const RETRYABLE_MT = new Set([429, 500, 502, 503, 504]);
+
 async function mtFetch<T>(
   client: MtClient,
   method: string,
@@ -12,39 +14,51 @@ async function mtFetch<T>(
   timeoutMs = 60_000,
 ): Promise<T> {
   const url = `${client.base}/api/v1/accounts/${client.accountId}${path}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method,
-      headers: {
-        api_access_token: client.token,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: ctrl.signal,
-    });
-  } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") {
-      throw new Error(`ManyTalks timeout após ${Math.round(timeoutMs / 1000)}s`);
+  const maxAttempts = method === "GET" ? 3 : 1;
+  let lastErr: Error | null = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method,
+        headers: {
+          api_access_token: client.token,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: ctrl.signal,
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      if (err instanceof Error && err.name === "AbortError") {
+        throw new Error(`ManyTalks timeout após ${Math.round(timeoutMs / 1000)}s`);
+      }
+      throw err;
     }
-    throw err;
-  } finally {
     clearTimeout(timer);
+
+    const text = await res.text();
+    let json: unknown = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text };
+    }
+    if (res.ok) return json as T;
+
+    const detail = formatManytalksError(json, text, res.statusText);
+    lastErr = new Error(`ManyTalks ${res.status}: ${detail}`);
+    if (attempt < maxAttempts && RETRYABLE_MT.has(res.status)) {
+      await new Promise((r) => setTimeout(r, 400 * attempt));
+      continue;
+    }
+    throw lastErr;
   }
-  const text = await res.text();
-  let json: unknown = null;
-  try {
-    json = text ? JSON.parse(text) : null;
-  } catch {
-    json = { raw: text };
-  }
-  if (!res.ok) {
-    throw new Error(`ManyTalks ${res.status}: ${formatManytalksError(json, text, res.statusText)}`);
-  }
-  return json as T;
+  throw lastErr ?? new Error("ManyTalks: falha desconhecida");
 }
 
 function formatManytalksError(json: unknown, text: string, statusText: string) {
@@ -100,6 +114,7 @@ export function createManytalksClient(opts: MtClient) {
     }) {
       const params = new URLSearchParams();
       params.set("status", query.status ?? "all");
+      params.set("assignee_type", "all");
       params.set("page", String(query.page ?? 1));
       if (query.inboxId != null && Number.isFinite(query.inboxId)) {
         params.set("inbox_id", String(query.inboxId));

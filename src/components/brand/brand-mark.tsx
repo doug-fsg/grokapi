@@ -12,12 +12,12 @@ type Props = {
 };
 
 const sizes = {
-  sm: { mark: "h-6 w-6", word: "text-[15px]", lede: "text-[11px]", gap: "gap-2" },
-  md: { mark: "h-7 w-7", word: "text-base", lede: "text-xs", gap: "gap-2.5" },
-  lg: { mark: "h-8 w-8", word: "text-xl", lede: "text-sm", gap: "gap-3" },
+  sm: { mark: "h-9 w-9", word: "text-[15px]", lede: "text-[11px]", gap: "gap-2.5" },
+  md: { mark: "h-11 w-11", word: "text-base", lede: "text-xs", gap: "gap-3" },
+  lg: { mark: "h-14 w-14", word: "text-xl", lede: "text-sm", gap: "gap-3.5" },
 };
 
-/** Lockup ManyTalks Bot: órbita + wordmark. */
+/** Lockup ManyTalks Bot: logo + wordmark. */
 export function BrandMark({
   className,
   markClassName,
@@ -31,7 +31,7 @@ export function BrandMark({
   }
   return (
     <div className={cn("flex items-center", s.gap, className)}>
-      <OrbitLogo className={cn(s.mark, markClassName)} />
+      <OrbitLogo className={cn(s.mark, markClassName)} title={BRAND.name} />
       <div className="min-w-0 leading-none">
         <p
           className={cn(

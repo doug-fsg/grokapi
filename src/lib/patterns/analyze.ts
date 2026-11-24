@@ -3,6 +3,11 @@ import {
   type CascadeAttempt,
   type CascadeProgress,
 } from "@/lib/patterns/opencode-cascade";
+import {
+  parseWeightedItems,
+  weightedItemsToStrings,
+  type PatternWeightedItem,
+} from "@/lib/patterns/draft-items";
 import type { PlaybookAnalysis, PlaybookFilters } from "@/lib/patterns/filters";
 import type { PlaybookStats } from "@/lib/patterns/stats";
 
@@ -29,6 +34,16 @@ export type PatternDraft = {
   languageIssues: string[];
   closeBehavior: string[];
   sellerFaults: string[];
+  /** Itens com contagem para % na UI; listas string[] espelham o texto. */
+  purchaseSignalsWeighted?: PatternWeightedItem[];
+  objectionsWeighted?: PatternWeightedItem[];
+  mentalTriggersWeighted?: PatternWeightedItem[];
+  proposalsWeighted?: PatternWeightedItem[];
+  lostOpportunitiesWeighted?: PatternWeightedItem[];
+  languageStyleWeighted?: PatternWeightedItem[];
+  languageIssuesWeighted?: PatternWeightedItem[];
+  closeBehaviorWeighted?: PatternWeightedItem[];
+  sellerFaultsWeighted?: PatternWeightedItem[];
 };
 
 export type AnalyzeResult = {
@@ -70,6 +85,9 @@ Tarefas-base (só o que couber no objetivo):
 - Silêncio, gatilhos, produtos, ranking só se ajudarem o objetivo.
 
 Ignore ruído (teste, "oi").
+Para listas purchaseSignals, objections, mentalTriggers, proposals, lostOpportunities, languageStyle, languageIssues, closeBehavior, sellerFaults use objetos:
+{"text":"frase curta","count":N,"agents":["nome atendente opcional"]}
+count = em quantas conversas da amostra você viu o padrão (mínimo 1).
 Responda APENAS um JSON válido (sem markdown):
 {
   "tone": "tom observado",
@@ -80,7 +98,7 @@ Responda APENAS um JSON válido (sem markdown):
   "do": [],
   "dont": [],
   "excerpts": [],
-  "purchaseSignals": [],
+  "purchaseSignals": [{"text":"","count":1}],
   "agentLines": [],
   "silencePatterns": [],
   "mentalTriggers": [],
@@ -119,9 +137,24 @@ function extractJsonObject(raw: string): unknown {
   throw new Error("Resposta sem JSON parseável");
 }
 
-function asStringArray(v: unknown): string[] {
+function asStringArray(v: unknown, max = 12): string[] {
   if (!Array.isArray(v)) return [];
-  return v.map((x) => String(x).trim()).filter(Boolean).slice(0, 12);
+  return v
+    .map((x) => {
+      if (typeof x === "string") return x.trim();
+      if (x && typeof x === "object") return String((x as { text?: string }).text ?? "").trim();
+      return "";
+    })
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+function weightedField(
+  raw: unknown,
+  max = 24,
+): { strings: string[]; weighted: PatternWeightedItem[] } {
+  const weighted = parseWeightedItems(raw, max);
+  return { strings: weightedItemsToStrings(weighted), weighted };
 }
 
 function asDomain(v: unknown): PatternDraft["domain"] {
@@ -132,29 +165,47 @@ function asDomain(v: unknown): PatternDraft["domain"] {
 
 export function normalizeDraft(raw: unknown): PatternDraft {
   const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const objections = weightedField(o.objections);
+  const purchaseSignals = weightedField(o.purchaseSignals);
+  const mentalTriggers = weightedField(o.mentalTriggers);
+  const proposals = weightedField(o.proposals);
+  const lostOpportunities = weightedField(o.lostOpportunities);
+  const languageStyle = weightedField(o.languageStyle);
+  const languageIssues = weightedField(o.languageIssues);
+  const closeBehavior = weightedField(o.closeBehavior);
+  const sellerFaults = weightedField(o.sellerFaults);
   return {
     tone: String(o.tone ?? "").trim() || "Não identificado",
     domain: asDomain(o.domain),
-    objections: asStringArray(o.objections),
+    objections: objections.strings,
     openings: asStringArray(o.openings),
     closes: asStringArray(o.closes),
     do: asStringArray(o.do),
     dont: asStringArray(o.dont),
-    excerpts: asStringArray(o.excerpts).slice(0, 5),
-    purchaseSignals: asStringArray(o.purchaseSignals),
+    excerpts: asStringArray(o.excerpts, 5),
+    purchaseSignals: purchaseSignals.strings,
+    purchaseSignalsWeighted: purchaseSignals.weighted,
     agentLines: asStringArray(o.agentLines),
     silencePatterns: asStringArray(o.silencePatterns),
-    mentalTriggers: asStringArray(o.mentalTriggers),
+    mentalTriggers: mentalTriggers.strings,
+    mentalTriggersWeighted: mentalTriggers.weighted,
     lengthVsConversion: String(o.lengthVsConversion ?? "").trim(),
     timeToSignal: String(o.timeToSignal ?? "").trim(),
     products: asStringArray(o.products),
     agentRanking: asStringArray(o.agentRanking),
-    proposals: asStringArray(o.proposals),
-    lostOpportunities: asStringArray(o.lostOpportunities),
-    languageStyle: asStringArray(o.languageStyle),
-    languageIssues: asStringArray(o.languageIssues),
-    closeBehavior: asStringArray(o.closeBehavior),
-    sellerFaults: asStringArray(o.sellerFaults),
+    proposals: proposals.strings,
+    proposalsWeighted: proposals.weighted,
+    lostOpportunities: lostOpportunities.strings,
+    lostOpportunitiesWeighted: lostOpportunities.weighted,
+    languageStyle: languageStyle.strings,
+    languageStyleWeighted: languageStyle.weighted,
+    languageIssues: languageIssues.strings,
+    languageIssuesWeighted: languageIssues.weighted,
+    closeBehavior: closeBehavior.strings,
+    closeBehaviorWeighted: closeBehavior.weighted,
+    sellerFaults: sellerFaults.strings,
+    sellerFaultsWeighted: sellerFaults.weighted,
+    objectionsWeighted: objections.weighted,
   };
 }
 

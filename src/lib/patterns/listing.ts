@@ -58,6 +58,24 @@ export function pickKanbanStage(conv: Record<string, unknown>): string | null {
   return s || null;
 }
 
+export function pickConversationActivityMs(conv: Record<string, unknown>): number | null {
+  const meta = (conv.meta ?? {}) as Record<string, unknown>;
+  const candidates = [
+    conv.last_activity_at,
+    conv.timestamp,
+    conv.created_at,
+    meta.last_activity_at,
+    meta.created_at,
+  ];
+  for (const t of candidates) {
+    if (t == null || t === "") continue;
+    if (typeof t === "number") return t > 1e12 ? t : t * 1000;
+    const p = Date.parse(String(t));
+    if (Number.isFinite(p)) return p;
+  }
+  return null;
+}
+
 export function pickContactName(conv: Record<string, unknown>, displayId: string): string {
   const meta = conv.meta as { sender?: { name?: string } } | undefined;
   return String(meta?.sender?.name ?? `conv-${displayId}`).slice(0, 80);
@@ -87,20 +105,40 @@ export async function listConversationsMatching(opts: {
   const conversations: Record<string, unknown>[] = [];
   const seen = new Set<string>();
   let page = 1;
-  const apiStatus = opts.resolvedInboxBug ? "all" : opts.status;
+  /** ManyTalks quebra em páginas altas com `status=resolved` (HTTP 500); listamos com `all` e filtramos. */
+  const clientStatusFilter =
+    opts.resolvedInboxBug ? "resolved" : opts.status;
+  const listViaAll =
+    clientStatusFilter !== "all" && opts.labels.length === 0 && !opts.resolvedInboxBug;
+  const apiStatus = opts.resolvedInboxBug || listViaAll ? "all" : opts.status;
 
-  while (conversations.length < opts.max && page <= 8) {
+  const maxPages = Math.min(40, Math.max(8, Math.ceil(opts.max / 8)));
+  while (conversations.length < opts.max && page <= maxPages) {
     await opts.shouldAbort?.();
-    const raw = await opts.client.listConversations({
-      status: apiStatus,
-      inboxId: opts.inboxId,
-      labels: opts.labels,
-      page,
-    });
+    let raw: unknown;
+    try {
+      raw = await opts.client.listConversations({
+        status: apiStatus,
+        inboxId: opts.inboxId,
+        labels: opts.labels,
+        page,
+      });
+    } catch (err) {
+      if (conversations.length > 0) {
+        console.warn(
+          `[pattern-scan] listagem interrompida na página ${page} (${conversations.length} conversas já coletadas):`,
+          err instanceof Error ? err.message : err,
+        );
+        break;
+      }
+      throw err;
+    }
     const batch = unwrapConversations(raw);
     if (!batch.length) break;
     for (const conv of batch) {
-      if (opts.resolvedInboxBug && String(conv.status ?? "") !== "resolved") continue;
+      if (clientStatusFilter !== "all" && String(conv.status ?? "") !== clientStatusFilter) {
+        continue;
+      }
       if (opts.whatsappOnly && !isWhatsappConversation(conv)) continue;
       const inboxId = Number(
         conv.inbox_id ?? (conv.meta as { inbox?: { id?: number } } | undefined)?.inbox?.id,
@@ -120,7 +158,7 @@ export async function listConversationsMatching(opts: {
       if (conversations.length >= opts.max) break;
     }
     await opts.onPage?.(page, conversations.length);
-    if (batch.length < 10) break;
+    if (batch.length < 15) break;
     page += 1;
   }
   return conversations;

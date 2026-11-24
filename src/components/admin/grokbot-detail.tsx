@@ -274,7 +274,7 @@ export function GrokbotDetail({ id }: { id: string }) {
   const b = data.bot;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-4 md:p-8">
       <GrokbotToolbar
         grokbotId={id}
         name={name}

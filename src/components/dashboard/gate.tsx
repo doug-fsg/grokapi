@@ -21,7 +21,7 @@ export function DashboardGate({ slug }: { slug: string }) {
       </div>
       <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-16 sm:px-6 lg:grid lg:grid-cols-2 lg:items-center lg:gap-16 lg:px-8">
         <div className="mb-10 lg:mb-0">
-          <BrandMark size="lg" glow />
+          <BrandMark size="lg" />
           <h1 className="mt-8 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
             O progresso da sua IA, em um só lugar.
           </h1>

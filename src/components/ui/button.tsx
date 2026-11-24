@@ -4,16 +4,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "gb-press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium disabled:pointer-events-none disabled:opacity-50",
+  "gb-press inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border-0 text-sm font-medium outline-none disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:opacity-90",
-        secondary: "bg-secondary text-secondary-foreground hover:opacity-90",
-        outline: "border border-border bg-transparent hover:bg-[var(--grokbott-surface-3)]",
-        ghost: "hover:bg-[var(--grokbott-surface-3)]",
-        danger: "bg-[var(--grokbott-danger)] text-white",
-        success: "bg-[var(--grokbott-success)] text-white hover:opacity-90",
+        default: "bg-primary text-primary-foreground hover:enabled:brightness-110",
+        secondary:
+          "border border-border bg-[rgb(var(--solid-1))] text-foreground hover:enabled:bg-[rgb(var(--slate-3))]",
+        outline:
+          "border border-[rgb(var(--border-strong))] bg-transparent text-[rgb(var(--blue-11))] hover:enabled:bg-[rgb(var(--blue-3)/0.35)]",
+        ghost: "text-[rgb(var(--blue-11))] hover:enabled:bg-[rgb(var(--slate-3)/0.6)]",
+        danger: "bg-[var(--grokbott-danger)] text-white hover:enabled:brightness-110",
+        success: "bg-[var(--grokbott-success)] text-white hover:enabled:brightness-110",
       },
       size: {
         default: "h-10 px-4",

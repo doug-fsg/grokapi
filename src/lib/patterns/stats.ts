@@ -11,6 +11,7 @@ export type ConvFacts = {
   agent: string;
   durationMs: number | null;
   band: DurationBand | null;
+  activityAt: number | null;
   publicMsgs: number;
   clientMsgs: number;
   agentMsgs: number;
@@ -47,7 +48,7 @@ function bandOf(ms: number): DurationBand {
 
 export function factsFromMessages(
   msgs: Record<string, unknown>[],
-  meta: { displayId: string; cohort: ConvCohort; agent: string },
+  meta: { displayId: string; cohort: ConvCohort; agent: string; activityAt?: number | null },
 ): ConvFacts {
   const publicMsgs = msgs.filter(isPublicChatMessage);
   const times = publicMsgs.map(msgTimeMs).filter((t): t is number => t != null);
@@ -75,6 +76,7 @@ export function factsFromMessages(
     agent: meta.agent,
     durationMs,
     band: durationMs != null ? bandOf(durationMs) : null,
+    activityAt: meta.activityAt ?? null,
     publicMsgs: publicMsgs.length,
     clientMsgs,
     agentMsgs,

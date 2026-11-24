@@ -16,7 +16,7 @@ export const ANALYSIS_KIND_OPTIONS: {
 }[] = [
   {
     kind: "close_compare",
-    label: "Fechou × não fechou",
+    label: "Fechou e não fechou",
     hint: "Comportamento de quem converte vs quem não converte",
   },
   {
@@ -62,9 +62,9 @@ export const DEPTH_CAPS: Record<PlaybookDepth, DepthCaps> = {
   profundo: { maxConversations: 40, maxMsgsPerConv: 60, maxCorpusChars: 45_000 },
 };
 
-export const COHORT_SIZE_OPTIONS = [5, 10, 15, 20, 30, 40] as const;
+export const COHORT_SIZE_OPTIONS = [10, 20, 40, 60, 100, 150, 200] as const;
 export const COHORT_SIZE_MIN = 1;
-export const COHORT_SIZE_MAX = 40;
+export const COHORT_SIZE_MAX = 200;
 
 function parseLabelList(raw: unknown): string[] {
   if (Array.isArray(raw)) {
@@ -101,9 +101,19 @@ export function defaultPlaybookFilters(): PlaybookFilters {
 
 export function resolveDepthCaps(filters: PlaybookFilters): DepthCaps {
   const base = DEPTH_CAPS[filters.depth];
-  if (filters.maxConversations == null) return base;
-  const n = Math.max(1, Math.min(40, Math.floor(filters.maxConversations)));
-  return { ...base, maxConversations: n };
+  let caps: DepthCaps = base;
+  if (filters.maxConversations != null) {
+    const n = Math.max(1, Math.min(COHORT_SIZE_MAX, Math.floor(filters.maxConversations)));
+    caps = { ...base, maxConversations: n };
+  }
+  if (filters.compareCohorts && filters.cohortSize > 20) {
+    const factor = Math.min(3.5, 0.75 + filters.cohortSize / 80);
+    caps = {
+      ...caps,
+      maxCorpusChars: Math.min(120_000, Math.floor(base.maxCorpusChars * factor)),
+    };
+  }
+  return caps;
 }
 
 export function normalizePlaybookFilters(raw: unknown): PlaybookFilters {
@@ -116,7 +126,7 @@ export function normalizePlaybookFilters(raw: unknown): PlaybookFilters {
   const maxConversations =
     maxRaw === null || maxRaw === undefined || maxRaw === ""
       ? null
-      : Math.max(1, Math.min(40, Math.floor(Number(maxRaw)) || 1));
+      : Math.max(1, Math.min(COHORT_SIZE_MAX, Math.floor(Number(maxRaw)) || 1));
   const analyses = parseAnalyses(o.analyses, o.compareCohorts, d.analyses);
   return {
     depth: depth in DEPTH_CAPS ? depth : d.depth,

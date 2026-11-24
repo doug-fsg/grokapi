@@ -23,7 +23,8 @@ import {
   pickKanbanStage,
 } from "@/lib/patterns/listing";
 import { buildPlaybookCorpus } from "@/lib/patterns/scan-corpus";
-import { computePlaybookStats, type ConvCohort } from "@/lib/patterns/stats";
+import type { PlaybookFactsCompact } from "@/lib/patterns/draft-items";
+import { computePlaybookStats, type ConvCohort, type PlaybookStats } from "@/lib/patterns/stats";
 import {
   computePercent,
   DEPTH_TYPICAL_MINUTES,
@@ -47,6 +48,8 @@ export type PatternScanRow = {
     messages: number;
     win?: number;
     lose?: number;
+    factsCompact?: PlaybookFactsCompact[];
+    stats?: PlaybookStats | null;
   } | null;
   progress: ScanProgress | null;
   error: string | null;
@@ -73,6 +76,9 @@ function sampledWithProgress(
   });
 }
 
+const progressWriteThrottle = new Map<string, { at: number; phase: ScanPhase }>();
+const PROGRESS_DB_MIN_MS = Number(process.env.PATTERN_PROGRESS_MIN_MS ?? 2_000);
+
 async function writeProgress(
   scanId: string,
   partial: Omit<ScanProgress, "percent" | "etaSeconds" | "label"> & {
@@ -80,7 +86,21 @@ async function writeProgress(
     label: string;
     llmFraction?: number;
   },
+  opts?: { force?: boolean },
 ) {
+  const prev = progressWriteThrottle.get(scanId);
+  const now = Date.now();
+  const phaseChanged = !prev || prev.phase !== partial.phase;
+  if (
+    !opts?.force &&
+    !phaseChanged &&
+    prev &&
+    now - prev.at < PROGRESS_DB_MIN_MS
+  ) {
+    return null;
+  }
+  progressWriteThrottle.set(scanId, { at: now, phase: partial.phase });
+
   const percent = computePercent(partial);
   const progress: ScanProgress = {
     phase: partial.phase,
@@ -105,6 +125,10 @@ async function writeProgress(
     })
     .where(eq(patternScans.id, scanId));
   return progress;
+}
+
+function clearProgressThrottle(scanId: string) {
+  progressWriteThrottle.delete(scanId);
 }
 
 /** Último scan por bot — leve, para badge na lista. */
@@ -163,6 +187,10 @@ function mapScanRow(row: typeof patternScans.$inferSelect): PatternScanRow {
           messages: Number(sampledRaw.messages ?? 0),
           win: sampledRaw.win != null ? Number(sampledRaw.win) : undefined,
           lose: sampledRaw.lose != null ? Number(sampledRaw.lose) : undefined,
+          factsCompact: Array.isArray(sampledRaw.factsCompact)
+            ? (sampledRaw.factsCompact as PlaybookFactsCompact[])
+            : undefined,
+          stats: (sampledRaw.stats as PlaybookStats | null | undefined) ?? undefined,
         }
       : null,
     progress: sampledRaw ? parseScanProgress(sampledRaw) : null,
@@ -265,7 +293,9 @@ export async function runPatternScan(
   const cohortSize = filters.compareCohorts ? filters.cohortSize : caps.maxConversations;
   const listTarget = filters.compareCohorts ? cohortSize * 2 : caps.maxConversations;
 
-  await writeProgress(scanId, {
+  await writeProgress(
+    scanId,
+    {
     phase: "listing",
     label: filters.compareCohorts
       ? `Listando: até ${cohortSize} fechou + ${cohortSize} não fechou`
@@ -276,7 +306,9 @@ export async function runPatternScan(
     messages: 0,
     startedAt,
     typicalMinutes,
-  });
+    },
+    { force: true },
+  );
 
   type TaggedConv = { conv: Record<string, unknown>; cohort: ConvCohort };
   const tagged: TaggedConv[] = [];
@@ -295,9 +327,16 @@ export async function runPatternScan(
     const seen = new Set<string>();
     const source = filters.outcomeSource;
 
-    const pushPool = async (label: string, max: number, cohort: ConvCohort, labels: string[]) => {
+    const pushPool = async (
+      label: string,
+      max: number,
+      cohort: ConvCohort,
+      labels: string[],
+      listStatus?: string,
+    ) => {
       const batch = await listConversationsMatching({
         ...listOpts,
+        status: listStatus ?? filters.status,
         labels,
         max,
         onPage: async (page, listed) => {
@@ -332,7 +371,7 @@ export async function runPatternScan(
       const pool = await listConversationsMatching({
         ...listOpts,
         labels: [],
-        max: Math.min(80, cohortSize * 4),
+        max: Math.min(500, cohortSize * 4),
         onPage: async (page, listed) => {
           await writeProgress(scanId, {
             phase: "listing",
@@ -361,7 +400,52 @@ export async function runPatternScan(
         }
       }
     } else {
-      await pushPool("IA · amostra", cohortSize * 3, "inferir", []);
+      const poolMax = Math.min(
+        cohortSize * 3,
+        Math.max(caps.maxConversations * 4, caps.maxConversations),
+      );
+      const half = Math.max(4, Math.ceil(poolMax / 2));
+      const onPage =
+        (label: string) => async (page: number, listed: number) => {
+          await writeProgress(scanId, {
+            phase: "listing",
+            label: `${label} · p.${page} · ${listed}`,
+            conversationsTarget: listTarget,
+            conversationsListed: tagged.length + listed,
+            conversationsFetched: 0,
+            messages: 0,
+            startedAt,
+            typicalMinutes,
+          });
+        };
+      const [resolvedBatch, openBatch] = await Promise.all([
+        listConversationsMatching({
+          ...listOpts,
+          status: "resolved",
+          labels: [],
+          max: half,
+          onPage: onPage("Resolvidas · fechou"),
+        }),
+        listConversationsMatching({
+          ...listOpts,
+          status: "open",
+          labels: [],
+          max: half,
+          onPage: onPage("Abertas · não fechou"),
+        }),
+      ]);
+      for (const conv of resolvedBatch) {
+        const id = pickDisplayId(conv);
+        if (id && seen.has(id)) continue;
+        if (id) seen.add(id);
+        tagged.push({ conv, cohort: "fechou" });
+      }
+      for (const conv of openBatch) {
+        const id = pickDisplayId(conv);
+        if (id && seen.has(id)) continue;
+        if (id) seen.add(id);
+        tagged.push({ conv, cohort: "nao_fechou" });
+      }
     }
   } else {
     const conversations = await listConversationsMatching({
@@ -393,7 +477,9 @@ export async function runPatternScan(
   }
 
   const target = tagged.length;
-  await writeProgress(scanId, {
+  await writeProgress(
+    scanId,
+    {
     phase: "messages",
     label: `Lendo mensagens 0/${target}`,
     conversationsTarget: target,
@@ -402,7 +488,9 @@ export async function runPatternScan(
     messages: 0,
     startedAt,
     typicalMinutes,
-  });
+    },
+    { force: true },
+  );
 
   const built = await buildPlaybookCorpus({
     scanId,
@@ -432,7 +520,9 @@ export async function runPatternScan(
   console.log(
     `[pattern-scan] corpus pronto conv=${fetched}/${target} msgs=${messageCount} chars=${corpus.length} filters=${label}`,
   );
-  await writeProgress(scanId, {
+  await writeProgress(
+    scanId,
+    {
     phase: "llm",
     label: `Extraindo padrões das conversas…`,
     conversationsTarget: target,
@@ -442,7 +532,9 @@ export async function runPatternScan(
     startedAt,
     typicalMinutes,
     llmFraction: 0,
-  });
+    },
+    { force: true },
+  );
 
   const stats = computePlaybookStats(facts);
   const analyzed = await analyzeWinPatterns(corpus, {
@@ -480,12 +572,20 @@ export async function runPatternScan(
     `[pattern-scan] LLM OK model=${analyzed.model} tried=${analyzed.tried.length}`,
   );
   await assertScanActive(scanId);
+  const factsCompact = facts.map((f) => ({
+    agent: f.agent,
+    band: f.band,
+    activityAt: f.activityAt,
+    cohort: f.cohort,
+  }));
+
   const sampled = {
     conversations: built.blocks,
     messages: messageCount,
     win: stats.win,
     lose: stats.lose,
     stats,
+    factsCompact,
     progress: {
       phase: "done" as const,
       label: "Concluído",
@@ -518,10 +618,12 @@ export async function runPatternScan(
       ),
     );
 
+  clearProgressThrottle(scanId);
   return { patterns: analyzed.patterns, model: analyzed.model, sampled, filters };
 }
 
 export async function markPatternScanFailed(scanId: string, error: string) {
+  clearProgressThrottle(scanId);
   const db = getDb();
   const [row] = await db
     .select({ status: patternScans.status })

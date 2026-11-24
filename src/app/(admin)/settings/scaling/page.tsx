@@ -9,7 +9,7 @@ export default function ScalingPage() {
   const hooks = `${base}/api/hooks`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
         title="Como escalar"
         lede="Réplicas do runtime só precisam da Biblioteca + token. Negócio continua só no painel."

@@ -1,5 +1,5 @@
-@import "../../packages/brand/src/tokens.css";
 @import "../../packages/brand/src/tokens-light.css";
+@import "../../packages/brand/src/tokens.css";
 
 @tailwind base;
 @tailwind components;
@@ -13,48 +13,38 @@ body {
 
 .hero-brand {
   background:
-    radial-gradient(ellipse 70% 45% at 50% -10%, rgba(255, 122, 23, 0.18), transparent 62%),
-    radial-gradient(ellipse 40% 30% at 85% 20%, rgba(255, 122, 23, 0.06), transparent 55%),
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgb(var(--blue-3) / 0.65), transparent 58%),
     var(--grokbott-canvas);
 }
 
 .dash-shell {
-  background:
-    radial-gradient(ellipse 90% 55% at 10% -10%, rgba(255, 122, 23, 0.14), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 95% 0%, rgba(255, 122, 23, 0.06), transparent 50%),
-    var(--grokbott-canvas);
+  background: var(--grokbott-canvas);
 }
 
 .dash-hero-card {
-  background:
-    linear-gradient(
-      145deg,
-      color-mix(in srgb, var(--grokbott-accent-sunset) 12%, var(--grokbott-surface-2)),
-      var(--grokbott-surface-2) 55%
-    );
+  background: rgb(var(--card-color));
+  border: 1px solid rgb(var(--border-weak));
 }
 
-[data-grokbott-theme="light"] .dash-shell {
-  background:
-    radial-gradient(ellipse 90% 55% at 10% -10%, rgba(255, 122, 23, 0.1), transparent 55%),
-    radial-gradient(ellipse 60% 40% at 95% 0%, rgba(255, 122, 23, 0.05), transparent 50%),
-    var(--grokbott-canvas);
+[data-grokbott-theme="dark"] .dash-shell {
+  background: var(--grokbott-canvas);
 }
 
 .gb-press {
   transition:
-    transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    color 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 100ms ease-out,
+    background-color 100ms ease-out,
+    border-color 100ms ease-out,
+    color 100ms ease-out,
+    opacity 100ms ease-out,
+    filter 100ms ease-out;
 }
 
 .gb-lift {
   transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    border-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    transform 100ms ease-out,
+    border-color 100ms ease-out,
+    background-color 100ms ease-out;
 }
 
 .field {
@@ -62,9 +52,9 @@ body {
   height: 2.5rem;
   width: 100%;
   align-items: center;
-  border-radius: 0.375rem;
-  border: 1px solid var(--grokbott-hairline);
-  background: var(--grokbott-surface-1);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: rgb(var(--surface-2));
   padding: 0 0.75rem;
   font-size: 0.875rem;
   color: var(--grokbott-text-primary);
@@ -72,17 +62,17 @@ body {
 
 @media (hover: hover) and (pointer: fine) {
   .gb-press:hover:not(:disabled) {
-    transform: translateY(-1px);
+    transform: translateY(-0.5px);
   }
 
   .gb-press:active:not(:disabled) {
-    transform: translateY(1px) scale(0.985);
-    transition-duration: 90ms;
+    transform: scale(0.98);
+    transition-duration: 80ms;
   }
 
   .gb-lift:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--grokbott-text-secondary) 55%, var(--grokbott-hairline));
+    transform: translateY(-1px);
+    border-color: rgb(var(--border-strong));
   }
 }
 
@@ -95,7 +85,7 @@ body {
 }
 
 *:focus-visible {
-  outline: 2px solid var(--grokbott-accent-sunset);
+  outline: 2px solid var(--n-brand);
   outline-offset: 2px;
 }
 

@@ -62,13 +62,16 @@ export async function processJob(job: {
         const msg = scanErr instanceof Error ? scanErr.message : String(scanErr);
         console.error(`[pattern-scan] job FAIL scanId=${scanId.slice(0, 8)}…`, msg);
         await markPatternScanFailed(scanId, msg);
+        const noRetry =
+          /sem mensagens públicas|Nenhuma conversa encontrada|OpenCode|Token ManyTalks/i.test(msg);
         const { writeActionLog } = await import("@/lib/logs/write");
         await writeActionLog({
           grokbotId,
           kind: "playbook_scan_error",
           payload: { scanId, error: msg, filters: payload.filters ?? null },
         });
-        throw scanErr;
+        await failJob(job.id, msg, !noRetry);
+        return;
       }
     } else {
       throw new Error(`job_type desconhecido: ${job.type}`);

@@ -16,11 +16,15 @@ function isPublic(pathname: string) {
   return PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+const STATIC_EXT = /\.(?:png|jpe?g|gif|webp|svg|ico|woff2?|ttf|eot|map|txt|xml)$/i;
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
+    pathname.startsWith("/brand/") ||
+    STATIC_EXT.test(pathname) ||
     isPublic(pathname)
   ) {
     return NextResponse.next();
@@ -50,5 +54,7 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpe?g|gif|webp|svg|ico)$).*)",
+  ],
 };

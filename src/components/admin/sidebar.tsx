@@ -32,8 +32,8 @@ export function AdminSidebar() {
               className={cn(
                 "flex min-h-11 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 text-sm",
                 active
-                  ? "bg-[var(--grokbott-surface-3)] text-[var(--grokbott-text-primary)] shadow-[inset_2px_0_0_var(--grokbott-accent-sunset)]"
-                  : "text-[var(--grokbott-text-secondary)] hover:bg-[var(--grokbott-surface-3)] hover:text-[var(--grokbott-text-primary)]",
+                  ? "bg-[rgb(var(--solid-2))] font-medium text-[var(--grokbott-text-primary)] shadow-[inset_3px_0_0_var(--n-brand)]"
+                  : "text-[var(--grokbott-text-secondary)] hover:bg-[rgb(var(--slate-3)/0.45)] hover:text-[var(--grokbott-text-primary)]",
               )}
             >
               <item.icon className="h-4 w-4" />
@@ -43,6 +43,7 @@ export function AdminSidebar() {
         })}
       </nav>
       <button
+        type="button"
         className="gb-press mx-3 mb-3 flex min-h-11 items-center gap-2.5 rounded-md px-3 text-sm text-[var(--grokbott-text-secondary)] hover:bg-[var(--grokbott-surface-3)] hover:text-[var(--grokbott-text-primary)]"
         onClick={async () => {
           await fetch("/api/auth/logout", { method: "POST" });

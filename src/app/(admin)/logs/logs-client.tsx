@@ -65,11 +65,11 @@ export function LogsClient() {
   }, [load]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 p-4 md:p-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-semibold">Logs</h1>
-          <p className="text-sm text-[var(--grokbott-text-secondary)]">
+          <h1 className="text-xl font-semibold text-[rgb(var(--slate-12))] md:text-2xl">Logs</h1>
+          <p className="text-sm text-[rgb(var(--slate-11))]">
             Tudo que o ManyTalks Bot solicitou: tools, respostas, erros e Asaas (payload redigido).
           </p>
         </div>

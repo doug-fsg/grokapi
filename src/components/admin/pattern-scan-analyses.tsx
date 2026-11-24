@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Label } from "@/components/ui/label";
+import { useEffect, useRef, useState } from "react";
+import { LabelTip } from "@/components/admin/label-tip";
 import {
   ANALYSIS_KIND_OPTIONS,
   type PlaybookAnalysis,
@@ -17,17 +17,27 @@ type Props = {
 
 export function PatternScanAnalyses({ value, disabled, onChange }: Props) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const selected = new Set(value.map((a) => a.kind));
   const summary =
     value.length === 0
-      ? "Nenhum tipo selecionado"
+      ? "Escolha o foco"
       : value
           .map((a) => {
             const meta = ANALYSIS_KIND_OPTIONS.find((o) => o.kind === a.kind);
-            const mode = a.intent === "audit" ? "falhas" : "aprender";
-            return `${meta?.label ?? a.kind} (${mode})`;
+            const mode = a.intent === "audit" ? "auditoria" : "aprender";
+            return `${meta?.label ?? a.kind}, ${mode}`;
           })
           .join(", ");
+
+  useEffect(() => {
+    if (!open) return;
+    function onDoc(e: MouseEvent) {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
 
   function toggle(kind: PlaybookAnalysisKind) {
     if (disabled) return;
@@ -44,9 +54,11 @@ export function PatternScanAnalyses({ value, disabled, onChange }: Props) {
   }
 
   return (
-    <div className="space-y-2">
-      <Label>Tipos de análise</Label>
-      <div className="relative">
+    <LabelTip
+      label="Foco da análise"
+      tip="Marque um ou dois temas. Fechou vs não exige amostra por lado."
+    >
+      <div ref={rootRef} className="relative">
         <button
           type="button"
           disabled={disabled}
@@ -61,8 +73,11 @@ export function PatternScanAnalyses({ value, disabled, onChange }: Props) {
               const current = value.find((a) => a.kind === opt.kind);
               const on = Boolean(current);
               return (
-                <div key={opt.kind} className="space-y-1 rounded-md border border-[var(--grokbott-hairline)] p-2">
-                  <label className="flex items-start gap-2 text-sm">
+                <div
+                  key={opt.kind}
+                  className="space-y-1 rounded-md border border-[var(--grokbott-hairline)] p-2"
+                >
+                  <label className="flex items-start gap-2 text-sm" title={opt.hint}>
                     <input
                       type="checkbox"
                       className="mt-1"
@@ -70,12 +85,7 @@ export function PatternScanAnalyses({ value, disabled, onChange }: Props) {
                       disabled={disabled}
                       onChange={() => toggle(opt.kind)}
                     />
-                    <span>
-                      {opt.label}
-                      <span className="block text-xs text-[var(--grokbott-text-secondary)]">
-                        {opt.hint}
-                      </span>
-                    </span>
+                    <span>{opt.label}</span>
                   </label>
                   {on ? (
                     <select
@@ -88,13 +98,13 @@ export function PatternScanAnalyses({ value, disabled, onChange }: Props) {
                     >
                       {opt.kind === "language" ? (
                         <>
-                          <option value="learn">Aprender como se comunicar</option>
-                          <option value="audit">Procurar erros de linguagem</option>
+                          <option value="learn">Copiar boa comunicação</option>
+                          <option value="audit">Achar erros de fala</option>
                         </>
                       ) : (
                         <>
-                          <option value="learn">Entender quem fecha × quem não fecha</option>
-                          <option value="audit">Procurar falhas no vendedor/abordagem</option>
+                          <option value="learn">Comparar quem fecha</option>
+                          <option value="audit">Achar falhas de abordagem</option>
                         </>
                       )}
                     </select>
@@ -105,6 +115,6 @@ export function PatternScanAnalyses({ value, disabled, onChange }: Props) {
           </div>
         ) : null}
       </div>
-    </div>
+    </LabelTip>
   );
 }

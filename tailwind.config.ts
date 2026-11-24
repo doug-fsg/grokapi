@@ -8,6 +8,9 @@ const config: Config = {
       colors: {
         canvas: "var(--grokbott-canvas)",
         hairline: "var(--grokbott-hairline)",
+        woot: {
+          brand: "var(--n-brand)",
+        },
         sunset: "var(--grokbott-accent-sunset)",
         dusk: "var(--grokbott-accent-dusk)",
         background: "var(--background)",
@@ -50,8 +53,8 @@ const config: Config = {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
-        sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
-        display: ["var(--font-space-grotesk)", "system-ui", "sans-serif"],
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        display: ["var(--font-inter)", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
       },
     },

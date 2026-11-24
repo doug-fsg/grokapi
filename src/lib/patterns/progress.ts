@@ -16,9 +16,9 @@ export type ScanProgress = {
 };
 
 export const DEPTH_TYPICAL_MINUTES: Record<PlaybookDepth, string> = {
-  rapido: "1–3 min",
-  medio: "1–4 min",
-  profundo: "2–5 min",
+  rapido: "1 a 3 min",
+  medio: "1 a 4 min",
+  profundo: "2 a 5 min",
 };
 
 const PHASE_WEIGHT = {

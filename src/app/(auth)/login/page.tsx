@@ -6,7 +6,6 @@ import { BrandMark } from "@/components/brand/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ThemeToggle } from "@/components/theme/theme-toggle";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -14,12 +13,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   return (
-    <div className="hero-brand flex min-h-screen flex-col items-center justify-center p-6">
-      <div className="absolute right-6 top-6">
-        <ThemeToggle />
-      </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[rgb(var(--background-color))] p-6">
       <form
-        className="w-full max-w-sm space-y-4 rounded-md border border-border bg-[var(--grokbott-surface-2)] p-6"
+        className="w-full max-w-[400px] space-y-5 rounded-xl border border-[rgb(var(--border-weak))] bg-[rgb(var(--card-color))] p-8 shadow-sm"
         onSubmit={async (e) => {
           e.preventDefault();
           setError("");
@@ -36,23 +32,37 @@ export default function LoginPage() {
           router.push("/");
         }}
       >
-        <BrandMark size="lg" glow lede="Painel do operador" />
-        <div className="space-y-1">
-          <Label>E-mail</Label>
-          <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
+        <div className="flex flex-col items-center gap-1">
+          <BrandMark size="lg" className="flex-col items-center text-center" />
+          <p className="text-center text-sm text-[rgb(var(--slate-11))]">
+            Faça login no ManyTalks Bot
+          </p>
         </div>
-        <div className="space-y-1">
-          <Label>Senha</Label>
+        <div className="space-y-1.5">
+          <Label htmlFor="email">Endereço de email</Label>
           <Input
+            id="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            type="email"
+            required
+            autoComplete="email"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="password">Senha</Label>
+          <Input
+            id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             type="password"
             required
+            autoComplete="current-password"
           />
         </div>
-        {error && <p className="text-sm text-[var(--grokbott-danger)]">{error}</p>}
+        {error ? <p className="text-sm text-[rgb(var(--ruby-11))]">{error}</p> : null}
         <Button className="w-full" type="submit">
-          Entrar no painel
+          Entrar
         </Button>
       </form>
     </div>

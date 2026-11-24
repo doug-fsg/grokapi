@@ -21,13 +21,13 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        title="Configurações"
-        lede="Aparência deste navegador e o que o servidor já leu do .env."
+        title="Configurações gerais"
+        lede="O que o servidor leu do .env e integração ManyTalks."
       />
       <Card className="space-y-3">
-        <h2 className="font-display text-lg font-semibold">Aparência</h2>
+        <h2 className="text-lg font-semibold">Aparência</h2>
         <ThemeToggle />
       </Card>
       <Card className="space-y-3 text-sm">

@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { PatternScanModal } from "@/components/admin/pattern-scan-modal";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { ChatwootListPanel, ChatwootListRow } from "@/components/chatwoot/list";
 import {
   formatProgressShort,
   type ScanProgress,
@@ -35,8 +35,7 @@ function playbookButtonLabel(pb: PlaybookStatus): string {
   if (pb.status === "pending" || pb.status === "running") {
     return pb.progress ? formatProgressShort(pb.progress) : "Analisando…";
   }
-  if (pb.status === "ready" && !pb.sentAt) return "Playbook · pronto";
-  if (pb.status === "error") return "Playbook · falhou";
+  if (pb.status === "error") return "Playbook com erro";
   if (pb.status === "cancelled") return "Playbook";
   return "Playbook";
 }
@@ -90,13 +89,13 @@ export default function GrokBotsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 p-4 md:p-8">
       <PageHeader
-        title="ManyTalks Bots"
-        lede="Um bot por account ManyTalks."
+        title="Bots"
+        lede="Um bot por account ManyTalks — mesmo padrão de lista do painel."
         action={
           <Button asChild>
-            <Link href="/grokbots/new">Criar ManyTalks Bot</Link>
+            <Link href="/grokbots/new">Adicionar bot</Link>
           </Button>
         }
       />
@@ -107,41 +106,38 @@ export default function GrokBotsPage() {
           limitada).
         </p>
       ) : null}
-      <Card className="overflow-hidden p-0">
+      <ChatwootListPanel>
         {bots.map((b) => {
           const pb = b.playbook ?? null;
           const busy = isPlaybookBusy(pb);
           return (
-            <div
-              key={b.id}
-              className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4 last:border-0"
-            >
+            <ChatwootListRow key={b.id}>
               <button
                 type="button"
                 className="min-w-0 flex-1 text-left"
                 onClick={() => router.push(`/grokbots/${b.id}`)}
               >
-                <div className="flex items-center gap-2 font-medium">
+                <div className="flex items-center gap-2 font-medium text-[rgb(var(--slate-12))]">
                   <span
                     className={
                       b.enabled
-                        ? "inline-block h-2 w-2 rounded-full bg-[var(--grokbott-success)]"
-                        : "inline-block h-2 w-2 rounded-full bg-[var(--grokbott-warning)]"
+                        ? "inline-block h-2 w-2 rounded-full bg-[rgb(var(--teal-9))]"
+                        : "inline-block h-2 w-2 rounded-full bg-[rgb(var(--amber-9))]"
                     }
                   />
                   {b.name}
                 </div>
-                <div className="mt-1 text-xs text-[var(--grokbott-text-secondary)]">
+                <div className="mt-0.5 text-xs text-[rgb(var(--slate-11))]">
                   Account {b.manytalksAccountId}
                   {b.lastError ? (
-                    <span className="text-[var(--grokbott-danger)]"> · {b.lastError}</span>
+                    <span className="text-[rgb(var(--ruby-11))]"> · {b.lastError}</span>
                   ) : null}
                 </div>
               </button>
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   aria-busy={busy}
                   onClick={() => setPatternsBot(b)}
                 >
@@ -154,15 +150,15 @@ export default function GrokBotsPage() {
                   Excluir
                 </Button>
               </div>
-            </div>
+            </ChatwootListRow>
           );
         })}
         {ready && !bots.length ? (
-          <p className="px-5 py-10 text-sm text-[var(--grokbott-text-secondary)]">
-            Nenhum ManyTalks Bot nesta instalação.
-          </p>
+          <ChatwootListRow>
+            <span className="text-[rgb(var(--slate-11))]">Nenhum ManyTalks Bot nesta instalação.</span>
+          </ChatwootListRow>
         ) : null}
-      </Card>
+      </ChatwootListPanel>
 
       {patternsBot ? (
         <PatternScanModal

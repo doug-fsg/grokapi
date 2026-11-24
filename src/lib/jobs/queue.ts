@@ -20,18 +20,22 @@ export async function enqueueJob(type: string, payload: unknown, runAt = nowIso(
 
 export async function claimPendingJobs(limit = 5) {
   const db = getDb();
-  const pending = await db
-    .select()
-    .from(jobs)
-    .where(and(eq(jobs.status, "pending"), lte(jobs.runAt, nowIso())));
-  const slice = pending.slice(0, limit);
-  const claimed = [];
-  for (const job of slice) {
-    await db
+  const claimed: (typeof jobs.$inferSelect)[] = [];
+  for (let n = 0; n < limit; n++) {
+    const [job] = await db
+      .select()
+      .from(jobs)
+      .where(and(eq(jobs.status, "pending"), lte(jobs.runAt, nowIso())))
+      .orderBy(jobs.runAt)
+      .limit(1);
+    if (!job) break;
+
+    const updated = await db
       .update(jobs)
       .set({ status: "running", attempts: job.attempts + 1 })
-      .where(eq(jobs.id, job.id));
-    claimed.push({ ...job, attempts: job.attempts + 1, status: "running" });
+      .where(and(eq(jobs.id, job.id), eq(jobs.status, "pending")))
+      .returning();
+    if (updated[0]) claimed.push(updated[0]);
   }
   return claimed;
 }

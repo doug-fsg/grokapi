@@ -4,7 +4,7 @@ export function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "rounded-md border border-border bg-[var(--grokbott-surface-2)] p-5",
+        "rounded-lg border border-border bg-card p-5 shadow-sm",
         className,
       )}
       {...props}

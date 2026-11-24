@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import {
   grokbots,
@@ -10,7 +10,6 @@ import {
 } from "@/lib/db/schema";
 import { adminGuard, fail } from "@/lib/admin/http";
 import { enqueueJob } from "@/lib/jobs/queue";
-import { drainJobs } from "@/lib/jobs/process";
 import { createManytalksClient } from "@/lib/manytalks/client";
 import { unwrapLabelTitles } from "@/lib/manytalks/labels";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
@@ -21,8 +20,9 @@ import {
   normalizePlaybookFilters,
   resolveDepthCaps,
 } from "@/lib/patterns/filters";
+import { playbookFiltersSummary } from "@/lib/patterns/playbook-ui";
 import { DEPTH_TYPICAL_MINUTES } from "@/lib/patterns/progress";
-import { isOpenCodeCliReady } from "@/lib/patterns/opencode-cascade";
+import { cachedOpenCodeCliReady } from "@/lib/patterns/opencode-ready-cache";
 import { cancelPatternScans } from "@/lib/patterns/cancel";
 import { getLatestPatternScan, getPatternScanById, listPatternScans } from "@/lib/patterns/scan";
 import { jsonParse, nowIso } from "@/lib/utils";
@@ -35,8 +35,18 @@ export async function GET(
   const { error } = await adminGuard();
   if (error) return error;
   const { id } = await ctx.params;
+  const url = new URL(req.url);
+  const light = url.searchParams.get("light") === "1";
+  const scanId = url.searchParams.get("scanId");
   const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
+
+  const latest = await getLatestPatternScan(id);
+  const selected = scanId ? await getPatternScanById(id, scanId) : null;
+  if (light) {
+    return NextResponse.json({ light: true, latest, selected });
+  }
+
   const inboxes = await getDb()
     .select({
       id: grokbotsInboxes.inboxId,
@@ -44,9 +54,6 @@ export async function GET(
     })
     .from(grokbotsInboxes)
     .where(eq(grokbotsInboxes.grokbotId, id));
-  const scanId = new URL(req.url).searchParams.get("scanId");
-  const selected = scanId ? await getPatternScanById(id, scanId) : null;
-  const latest = await getLatestPatternScan(id);
   const history = await listPatternScans(id, 40);
   const [cfg] = await getDb()
     .select({ kanbanJson: grokbotsConfig.kanbanJson })
@@ -55,7 +62,7 @@ export async function GET(
     .limit(1);
   const kanban = jsonParse(cfg?.kanbanJson, emptyKanban());
   const kanbanStages = Array.isArray(kanban.stages_allowed) ? kanban.stages_allowed : [];
-  const opencodeConfigured = await isOpenCodeCliReady();
+  const opencodeConfigured = await cachedOpenCodeCliReady();
 
   let accountLabels: string[] = [];
   try {
@@ -85,17 +92,26 @@ export async function GET(
     default_filters: defaultPlaybookFilters(),
     latest,
     selected,
-    history: history.map((h) => ({
-      id: h.id,
-      status: h.status,
-      filtersLabel: h.filtersLabel,
-      createdAt: h.createdAt,
-      sentAt: h.sentAt,
-      error: h.error,
-      sampled: h.sampled,
-      modelUsed: h.modelUsed,
-      hasDraft: Boolean(h.draft),
-    })),
+    history: history.map((h) => {
+      const inboxName =
+        h.filters?.inboxId != null
+          ? inboxes.find((i) => i.id === h.filters?.inboxId)?.name
+          : null;
+      return {
+        id: h.id,
+        status: h.status,
+        filtersLabel: h.filtersLabel,
+        summary: h.filters
+          ? playbookFiltersSummary(h.filters, inboxName)
+          : h.filtersLabel,
+        createdAt: h.createdAt,
+        sentAt: h.sentAt,
+        error: h.error,
+        sampled: h.sampled,
+        modelUsed: h.modelUsed,
+        hasDraft: Boolean(h.draft),
+      };
+    }),
   });
 }
 
@@ -108,7 +124,7 @@ export async function POST(
   const { id } = await ctx.params;
   const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
-  if (!(await isOpenCodeCliReady())) {
+  if (!(await cachedOpenCodeCliReady(true))) {
     return fail(
       "OpenCode CLI não encontrado. Instale: npm i -g @opencode/cli e rode opencode auth login.",
       400,
@@ -158,16 +174,13 @@ export async function POST(
   });
 
   await enqueueJob("scan_win_patterns", { grokbotId: id, scanId, filters });
-  // Preferível: `pnpm worker` em outro terminal. after() tenta processar nesta request.
-  after(() => {
-    void drainJobs(2);
-  });
 
   return NextResponse.json({
     ok: true,
     scan_id: scanId,
     status: "pending",
     filters,
-    message: "Varredura enfileirada.",
+    message:
+      "Varredura enfileirada. O worker (`pnpm dev` ou `pnpm worker`) processa a fila — não rode dois workers ao mesmo tempo.",
   });
 }
