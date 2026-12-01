@@ -46,8 +46,11 @@ export function AudienceFiltersForm() {
     post,
   } = useAudienceCampaign();
 
-  async function runScan(mergePolicy: "replace" | "merge" = "replace") {
-    const ok = await post("scan", { mergePolicy });
+  async function runScan(scanMode: "fresh" | "append") {
+    const ok = await post("scan", {
+      scanMode,
+      mergePolicy: scanMode === "append" ? "merge" : "replace",
+    });
     if (ok) router.push(`/grokbots/${grokbotId}/publicos/${campaignId}/contatos`);
   }
 
@@ -56,12 +59,12 @@ export function AudienceFiltersForm() {
       setRescanOpen(true);
       return;
     }
-    void runScan("replace");
+    void runScan("fresh");
   }
 
   async function confirmRescan() {
     setRescanOpen(false);
-    await runScan("replace");
+    await runScan("append");
   }
 
   useAudiencePageActions(
@@ -83,11 +86,10 @@ export function AudienceFiltersForm() {
             : "Salvar"}
       </Button>
       <Button
-        variant="success"
         disabled={Boolean(filterErr) || working !== null || scanning}
         onClick={onSearchClick}
       >
-        {scanning ? "Buscando…" : listReady ? "Buscar de novo" : "Buscar contatos"}
+        {scanning ? "Buscando…" : listReady ? "Buscar próximo lote" : "Buscar contatos"}
       </Button>
     </>,
     [
@@ -113,19 +115,21 @@ export function AudienceFiltersForm() {
         onUpdateList={confirmRescan}
       />
 
-      <div className="flex flex-col gap-8">
-        <Card className="space-y-3 p-6">
-          <Label htmlFor="audience-name">Nome do público</Label>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <Label htmlFor="audience-name" className="shrink-0 text-sm sm:w-28">
+            Nome
+          </Label>
           <input
             id="audience-name"
             className={audienceSelectCls}
             value={audienceName}
             onChange={(e) => setAudienceName(e.target.value)}
-            placeholder="Ex.: Quem não fechou em março"
+            placeholder="Ex.: Recuperação março"
           />
-        </Card>
+        </div>
 
-        <Card className="space-y-5 p-6">
+        <Card className="space-y-5 p-5">
           <p className="text-sm font-medium">Tipo de conversa</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {(

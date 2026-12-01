@@ -54,7 +54,17 @@ export async function processJob(job: {
       const filters = normalizeRecoveryFilters(payload.filters);
       const mergePolicy =
         payload.mergePolicy === "replace" ? ("replace" as const) : ("merge" as const);
-      await runRecoveryCohortScan(grokbotId, campaignId, filters, mergePolicy);
+      const scanMode = payload.scanMode === "append" ? "append" : "fresh";
+      let excludeConversationIds: string[] = [];
+      if (scanMode === "append") {
+        const { listCampaignPreviewMembers } = await import("@/lib/recovery/campaign-store");
+        const rows = await listCampaignPreviewMembers(campaignId);
+        excludeConversationIds = rows.map((m) => m.conversation_id);
+      }
+      await runRecoveryCohortScan(grokbotId, campaignId, filters, mergePolicy, {
+        excludeConversationIds:
+          scanMode === "append" ? excludeConversationIds : undefined,
+      });
     } else if (job.type === "run_recovery_outreach") {
       const grokbotId = String(payload.grokbotId ?? "");
       const campaignId = String(payload.campaignId ?? "");

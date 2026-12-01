@@ -22,10 +22,10 @@ export function AudienceRescanDialog({ open, onOpenChange, busy, onUpdateList }:
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Buscar de novo</DialogTitle>
+          <DialogTitle>Buscar próximo lote</DialogTitle>
           <DialogDescription>
-            A busca pode trazer contatos diferentes dos que estão na lista hoje. Se confirmar,
-            a lista será substituída pelo novo resultado.
+            Vamos buscar até o limite configurado, pulando conversas que já estão na lista. Se não
+            houver conversas novas, você verá um aviso.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2 sm:justify-end">
@@ -41,11 +41,11 @@ export function AudienceRescanDialog({ open, onOpenChange, busy, onUpdateList }:
           <Button
             type="button"
             size="sm"
-            variant="success"
+            variant="default"
             disabled={busy}
             onClick={() => void onUpdateList()}
           >
-            {busy ? "Buscando…" : "Atualizar lista"}
+            {busy ? "Buscando…" : "Buscar próximo lote"}
           </Button>
         </DialogFooter>
       </DialogContent>

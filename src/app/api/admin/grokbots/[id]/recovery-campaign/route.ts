@@ -203,7 +203,13 @@ export async function POST(
     const filters = normalizeRecoveryFilters(body.filters ?? campaign.filtersJson);
     const assertErr = assertRecoveryFilters(filters);
     if (assertErr) return fail(assertErr, 400);
-    const mergePolicy = body.mergePolicy === "replace" ? "replace" : "merge";
+    const scanMode = body.scanMode === "append" ? "append" : "fresh";
+    const mergePolicy =
+      scanMode === "append"
+        ? "merge"
+        : body.mergePolicy === "replace"
+          ? "replace"
+          : "merge";
     const ts = nowIso();
     const relay = relayModeFromBody(body);
     await getDb()
@@ -225,6 +231,7 @@ export async function POST(
       campaignId: campaign.id,
       filters,
       mergePolicy,
+      scanMode,
     });
     void kickQueue();
     return NextResponse.json({ ok: true, campaign_id: campaign.id, enqueued: "build_recovery_cohort" });

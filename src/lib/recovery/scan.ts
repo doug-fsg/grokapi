@@ -32,7 +32,9 @@ export async function runRecoveryCohortScan(
   campaignId: string,
   filters: RecoveryFilters,
   mergePolicy: "replace" | "merge",
+  opts?: { excludeConversationIds?: string[] },
 ) {
+  const exclude = new Set(opts?.excludeConversationIds ?? []);
   const db = getDb();
   const [bot] = await db.select().from(grokbots).where(eq(grokbots.id, grokbotId)).limit(1);
   if (!bot) throw new Error("Bot não encontrado.");
@@ -78,7 +80,7 @@ export async function runRecoveryCohortScan(
       inboxId: filters.inboxId,
       labels: filters.listLabels,
       allowedInboxIds,
-      max: Math.min(filters.maxConversations * 4, 500),
+      max: Math.min(filters.maxConversations * 4 + exclude.size, 500),
       whatsappOnly: filters.whatsappOnly,
       resolvedInboxBug,
     });
@@ -92,7 +94,7 @@ export async function runRecoveryCohortScan(
         continue;
       }
       candidates.push(conv);
-      if (candidates.length >= filters.maxConversations * 3) break;
+      if (candidates.length >= filters.maxConversations * 3 + exclude.size) break;
     }
 
     const members: RecoveryPreviewMember[] = [];
@@ -101,6 +103,7 @@ export async function runRecoveryCohortScan(
       if (members.length >= filters.maxConversations) break;
       const displayId = pickDisplayId(conv);
       if (!displayId) continue;
+      if (exclude.has(displayId)) continue;
 
       let lostOpportunity = true;
       let outcome = "indefinido";
@@ -165,7 +168,9 @@ export async function runRecoveryCohortScan(
 
     if (!members.length) {
       throw new Error(
-        "Nenhuma conversa na cohort com esses filtros (confira inbox, CRM e heurística).",
+        exclude.size
+          ? "Não há conversas novas com esses filtros. Tente ampliar o limite ou afrouxar filtros."
+          : "Nenhuma conversa na cohort com esses filtros (confira inbox, CRM e heurística).",
       );
     }
 

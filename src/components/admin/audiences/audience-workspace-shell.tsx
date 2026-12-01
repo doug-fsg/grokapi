@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
 import { AudienceCampaignProvider, useAudienceCampaign } from "./audience-campaign-context";
 import {
@@ -28,7 +27,7 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
   const audienceName = campaign?.name ?? "Público";
 
   return (
-    <div className="-mx-4 flex w-[calc(100%+2rem)] min-h-[calc(100vh-3.5rem)] md:-mx-6 md:w-[calc(100%+3rem)]">
+    <div className="fixed inset-x-0 bottom-0 top-14 z-10 flex overflow-hidden bg-background md:left-60">
       <AudienceSectionSidebar
         base={base}
         pathname={pathname}
@@ -37,16 +36,18 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="shrink-0 space-y-3 border-b border-border px-4 py-5 md:px-8">
-          <PageHeader
-            title={audienceName}
-            lede={`Bot ${botName}. Defina quem entra na lista; o Grok escreve cada mensagem.`}
-            action={
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/grokbots/${grokbotId}/publicos`}>Ver todos</Link>
-              </Button>
-            }
-          />
+        <header className="z-20 shrink-0 space-y-2 border-b border-border bg-[var(--grokbott-surface-1)] px-4 py-4 md:px-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <h1 className="truncate text-lg font-semibold text-[var(--grokbott-text-primary)]">
+                {audienceName}
+              </h1>
+              <p className="text-sm text-[var(--grokbott-text-secondary)]">Bot {botName}</p>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href={`/grokbots/${grokbotId}/publicos`}>Ver todos</Link>
+            </Button>
+          </div>
 
           {(error || msg || campaign?.scan_error || scanning) && (
             <div className="space-y-1 text-sm" role="status">
@@ -61,7 +62,7 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-          <nav className="flex gap-2 overflow-x-auto pb-1 md:hidden" aria-label="Etapas">
+          <nav className="flex gap-2 overflow-x-auto pb-0.5 md:hidden" aria-label="Etapas">
             {MOBILE_SECTIONS.map(({ slug, label }) => {
               const href = `${base}/${slug}`;
               const current = pathname.endsWith(`/${slug}`);
@@ -94,10 +95,10 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
               );
             })}
           </nav>
-        </div>
+        </header>
 
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">{children}</div>
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-6">{children}</div>
           <AudienceActionBarDock />
         </div>
       </div>
@@ -115,10 +116,13 @@ export function AudienceWorkspaceShell({
   children: React.ReactNode;
 }) {
   return (
-    <AudienceCampaignProvider grokbotId={grokbotId} campaignId={campaignId}>
-      <AudienceActionBarProvider>
-        <WorkspaceChrome>{children}</WorkspaceChrome>
-      </AudienceActionBarProvider>
-    </AudienceCampaignProvider>
+    <>
+      <div className="min-h-[calc(100vh-3.5rem)]" aria-hidden />
+      <AudienceCampaignProvider grokbotId={grokbotId} campaignId={campaignId}>
+        <AudienceActionBarProvider>
+          <WorkspaceChrome>{children}</WorkspaceChrome>
+        </AudienceActionBarProvider>
+      </AudienceCampaignProvider>
+    </>
   );
 }

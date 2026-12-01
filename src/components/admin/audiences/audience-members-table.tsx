@@ -37,7 +37,7 @@ export function AudienceMembersTable() {
             ? "Salvar e enviar ao Grok"
             : "Salvar rascunho"}
       </Button>
-      <Button variant="success" disabled={!listReady} asChild>
+      <Button disabled={!listReady} asChild>
         <Link href={`/grokbots/${grokbotId}/publicos/${campaignId}/ativar`}>
           {active ? "Ver ligação" : "Ligar ao Grok"}
         </Link>

@@ -103,7 +103,7 @@ export function PublicosIndex({ grokbotId }: { grokbotId: string }) {
             <Button variant="outline" size="sm" asChild>
               <Link href="/grokbots">Voltar</Link>
             </Button>
-            <Button size="sm" variant="success" disabled={working} onClick={() => void createAudience()}>
+            <Button size="sm" disabled={working} onClick={() => void createAudience()}>
               Novo público
             </Button>
           </div>
@@ -143,7 +143,7 @@ export function PublicosIndex({ grokbotId }: { grokbotId: string }) {
                 <Link href={continueHref(grokbotId, row)}>Continuar</Link>
               </Button>
               {row.member_count > 0 && row.status !== "active" ? (
-                <Button size="sm" variant="success" asChild>
+                <Button size="sm" asChild>
                   <Link href={`/grokbots/${grokbotId}/publicos/${row.id}/ativar`}>
                     Ligar ao Grok
                   </Link>

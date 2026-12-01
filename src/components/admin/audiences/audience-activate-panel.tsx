@@ -54,7 +54,6 @@ export function AudienceActivatePanel() {
         </Button>
       ) : (
         <Button
-          variant="success"
           disabled={working !== null || scanning || Boolean(filterErr) || !listReady}
           onClick={() => void post("activate")}
         >

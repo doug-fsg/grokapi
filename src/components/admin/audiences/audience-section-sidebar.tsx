@@ -19,7 +19,7 @@ type Props = {
 export function AudienceSectionSidebar({ base, pathname, listReady, scanning }: Props) {
   return (
     <aside
-      className="sticky top-14 z-10 hidden h-[calc(100vh-3.5rem)] w-56 shrink-0 flex-col border-r border-border bg-[var(--grokbott-surface-1)] md:flex"
+      className="hidden h-full w-56 shrink-0 flex-col border-r border-border bg-[var(--grokbott-surface-1)] md:flex"
       aria-label="Etapas do público"
     >
       <div className="border-b border-border px-4 py-4">

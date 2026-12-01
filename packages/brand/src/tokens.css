@@ -31,7 +31,7 @@
   --card-foreground: rgb(var(--slate-12));
   --popover: rgb(var(--surface-2));
   --popover-foreground: rgb(var(--slate-12));
-  --primary: var(--n-brand);
+  --primary: rgb(var(--teal-9));
   --primary-foreground: #ffffff;
   --secondary: rgb(var(--solid-2));
   --secondary-foreground: rgb(var(--slate-12));
@@ -43,6 +43,6 @@
   --destructive-foreground: #ffffff;
   --border: rgb(var(--border-weak));
   --input: rgb(var(--border-strong));
-  --ring: var(--n-brand);
+  --ring: rgb(var(--teal-9));
   --radius: 0.5rem;
 }
