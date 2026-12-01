@@ -11,10 +11,42 @@ import {
 import { enrichPreviewMember } from "@/lib/recovery/member-insights";
 import { recoveryFiltersLabel, normalizeRecoveryFilters } from "@/lib/recovery/filters";
 import { shouldSkipProactiveForStatus } from "@/lib/recovery/outreach";
+import { COHORT_SIZE_MAX } from "@/lib/patterns/filters";
 import { jsonParse, appUrl } from "@/lib/utils";
 
 export const RUNTIME_AUDIENCE_PAGE_DEFAULT = 25;
 export const RUNTIME_AUDIENCE_PAGE_MAX = 50;
+/** Máximo de contatos na lista enxuta do webhook audience_activated. */
+export const AUDIENCE_WEBHOOK_MEMBERS_MAX = COHORT_SIZE_MAX;
+
+/** Lista enxuta no POST — detalhes extras na Library. */
+export type AudienceSlimMember = {
+  conversation_id: string;
+  contact_id: number | null;
+  contact_name: string;
+  conv_status: string;
+  inbox_id: number | null;
+  loss_summary: string;
+  approach_hint: string;
+  can_proactive_now: boolean;
+  skip_reason: string | null;
+  had_proposal: boolean;
+  outcome: string;
+};
+
+export type AudienceWebhookMembersBundle = {
+  members: AudienceSlimMember[];
+  delivery: {
+    member_total: number;
+    members_in_payload: number;
+    payload_cap: number;
+    complete_in_payload: boolean;
+    pagination_required: boolean;
+    pagination_notice: string | null;
+    continue_from_offset: number | null;
+    members_continue_url: string | null;
+  };
+};
 
 export type RuntimeAudienceMember = {
   conversation_id: string;
@@ -188,14 +220,63 @@ export async function buildRuntimeAudienceMembersPage(
   };
 }
 
-/** Só para auditoria / amostra no webhook (não substitui a API paginada). */
-export async function sampleRuntimeAudienceMembers(
+export function toAudienceSlimMember(full: RuntimeAudienceMember): AudienceSlimMember {
+  return {
+    conversation_id: full.conversation_id,
+    contact_id: full.contact_id,
+    contact_name: full.contact_name,
+    conv_status: full.conv_status,
+    inbox_id: full.inbox_id,
+    loss_summary: full.recovery.loss_summary,
+    approach_hint: full.recovery.approach_hint,
+    can_proactive_now: full.outreach.can_proactive_now,
+    skip_reason: full.outreach.skip_reason,
+    had_proposal: full.recovery.had_proposal,
+    outcome: full.recovery.outcome,
+  };
+}
+
+/** Até 200 slim no webhook; acima disso aviso + URL para paginar na Library. */
+export async function buildAudienceWebhookMembers(
   grokbotId: string,
   audienceId: string,
-  sampleSize = 3,
-): Promise<RuntimeAudienceMember[]> {
-  const page = await buildRuntimeAudienceMembersPage(grokbotId, audienceId, 0, sampleSize);
-  return page?.members ?? [];
+): Promise<AudienceWebhookMembersBundle> {
+  const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, grokbotId)).limit(1);
+  if (!bot) throw new Error("Bot não encontrado.");
+
+  const stats = await campaignStats(audienceId);
+  const cap = AUDIENCE_WEBHOOK_MEMBERS_MAX;
+  const inPayload = Math.min(stats.total, cap);
+
+  const rows = await listCampaignPreviewMembers(audienceId, { offset: 0, limit: inPayload });
+  const members = rows
+    .map((m) => toAudienceSlimMember(toRuntimeMember(m, bot.manytalksBase, bot.manytalksAccountId)));
+
+  const paginationRequired = stats.total > cap;
+  const continueOffset = paginationRequired ? cap : null;
+  const continueUrl = paginationRequired
+    ? membersUrl(audienceId, cap, RUNTIME_AUDIENCE_PAGE_DEFAULT)
+    : null;
+
+  const paginationNotice = paginationRequired
+    ? `Lista completa: ${stats.total} contatos. Este payload traz os primeiros ${cap}. Busque o restante na Library (offset ${cap}+) com Bearer grk_live_… até cobrir member_total.`
+    : stats.total > 0
+      ? null
+      : null;
+
+  return {
+    members,
+    delivery: {
+      member_total: stats.total,
+      members_in_payload: members.length,
+      payload_cap: cap,
+      complete_in_payload: !paginationRequired && stats.total === members.length,
+      pagination_required: paginationRequired,
+      pagination_notice: paginationNotice,
+      continue_from_offset: continueOffset,
+      members_continue_url: continueUrl,
+    },
+  };
 }
 
 export function buildAudienceLibraryContract() {

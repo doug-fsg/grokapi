@@ -9,7 +9,6 @@ import {
 } from "@/lib/runtime/outbound-forward";
 import {
   audienceRelayMode,
-  campaignStats,
   getActiveAudiences,
   type RecoveryCampaignRow,
 } from "@/lib/recovery/campaign-store";
@@ -17,8 +16,8 @@ import { recoveryFiltersLabel } from "@/lib/recovery/filters";
 import { normalizeRecoveryFilters } from "@/lib/recovery/filters";
 import {
   buildAudienceLibraryContract,
-  sampleRuntimeAudienceMembers,
-  type RuntimeAudienceMember,
+  buildAudienceWebhookMembers,
+  type AudienceSlimMember,
 } from "@/lib/recovery/audience-library";
 import { jsonParse, nowIso, appUrl } from "@/lib/utils";
 
@@ -31,15 +30,24 @@ export type AudienceActivatedPayload = OutboundPayload & {
     filters_label: string;
     member_count: number;
     activated_at: string;
-    /** Primeira página da lista (autonomia: use library API para o restante). */
     members_first_page_url: string;
+  };
+  members: AudienceSlimMember[];
+  members_delivery: {
+    member_total: number;
+    members_in_payload: number;
+    payload_cap: number;
+    complete_in_payload: boolean;
+    pagination_required: boolean;
+    pagination_notice: string | null;
+    continue_from_offset: number | null;
+    members_continue_url: string | null;
   };
   policy: {
     active_audience_ids: string[];
     block_outside_union: boolean;
   };
   library: ReturnType<typeof buildAudienceLibraryContract>;
-  members_preview: RuntimeAudienceMember[];
   operator_instructions: string;
   autonomy: {
     summary: string;
@@ -48,10 +56,10 @@ export type AudienceActivatedPayload = OutboundPayload & {
 };
 
 const OPERATOR_INSTRUCTIONS = [
-  "Evento audience_activated: um público foi ligado.",
-  "NÃO espere a lista inteira neste POST — use library.audiences_index_url e members_first_page_url (Bearer grk_live_…).",
-  "Paginação: siga page.next_url até has_more=false.",
-  "Por membro use conversation_id + recovery.approach_hint; tools via /api/library/v1/tools.",
+  "Evento audience_activated: use members[] (lista enxuta) como fila principal.",
+  "Se members_delivery.pagination_required=true, leia pagination_notice e pagine members_continue_url (Library, Bearer grk_live_…).",
+  "Por membro: conversation_id + approach_hint + loss_summary; respeite can_proactive_now.",
+  "Detalhe extra (labels, snippet, URL): GET Library /audiences/{id}/members.",
 ].join(" ");
 
 export async function buildAudienceActivatedPayload(
@@ -71,14 +79,23 @@ export async function buildAudienceActivatedPayload(
     : null;
   const filtersLabel = filters ? recoveryFiltersLabel(filters) : "—";
 
-  const stats = await campaignStats(audienceRow.id);
+  const { members, delivery } = await buildAudienceWebhookMembers(grokbotId, audienceRow.id);
   const library = buildAudienceLibraryContract();
   const membersFirstPageUrl = `${appUrl()}/api/library/v1/audiences/${encodeURIComponent(audienceRow.id)}/members?offset=0&limit=${library.default_page_size}`;
 
-  const membersPreview = await sampleRuntimeAudienceMembers(grokbotId, audienceRow.id, 3);
-
   const active = await getActiveAudiences(grokbotId);
   const blockOutside = active.some((a) => audienceRelayMode(a) === "exclusive");
+
+  const steps = [
+    `Use members[] (${delivery.members_in_payload} itens) como base imediata.`,
+    delivery.pagination_required
+      ? `${delivery.pagination_notice ?? "Paginação obrigatória."} Continue em members_delivery.members_continue_url.`
+      : `Lista completa no payload (total ${delivery.member_total}).`,
+    "Para cada membro: approach_hint + loss_summary; conversation_id nas tools.",
+    blockOutside
+      ? "Modo exclusivo: plataforma bloqueia conversas fora da união."
+      : "Modo híbrido: priorize a lista; demais conversas seguem o manifest.",
+  ];
 
   return {
     schema_version: "1.0",
@@ -90,28 +107,23 @@ export async function buildAudienceActivatedPayload(
       name: (audienceRow.name ?? "").trim() || "Público",
       relay_mode: audienceRelayMode(audienceRow),
       filters_label: filtersLabel,
-      member_count: stats.total,
+      member_count: delivery.member_total,
       activated_at: audienceRow.activatedAt ?? nowIso(),
       members_first_page_url: membersFirstPageUrl,
     },
+    members,
+    members_delivery: delivery,
     policy: {
       active_audience_ids: active.map((a) => a.id),
       block_outside_union: blockOutside,
     },
     library,
-    members_preview: membersPreview,
     operator_instructions: OPERATOR_INSTRUCTIONS,
     autonomy: {
-      summary:
-        "Busque e pagine a lista você mesmo; chame contatos com tools; respeite outreach.can_proactive_now.",
-      steps: [
-        `GET ${library.audiences_index_url} (Authorization: Bearer <grk_live_…>).`,
-        `GET ${membersFirstPageUrl} e repita com page.next_url até carregar todos os ${stats.total} contatos.`,
-        "Para cada membro: personalize com recovery.loss_summary e approach_hint; use conversation_id em send_reply ou start_conversation.",
-        blockOutside
-          ? "Modo exclusivo: só atenda quem está na união de públicos ativos (a plataforma bloqueia o resto)."
-          : "Modo híbrido: priorize a lista; demais conversas seguem regras normais do manifest.",
-      ],
+      summary: delivery.pagination_required
+        ? `Fila parcial no POST + paginação para ${delivery.member_total} contatos.`
+        : `Fila completa (${delivery.member_total}) no POST.`,
+      steps,
     },
     manytalks_account_id: bot.manytalksAccountId,
     manifest_version: manifest?.manifest_version ?? null,
