@@ -209,6 +209,8 @@ export type RuntimeReadyPayload = {
     runtime_token: string;
     manifest_url: string;
     tools_url: string;
+    audiences_index_url?: string;
+    audiences_members_url_template?: string;
     tools_post: {
       inbound: {
         name: string;
@@ -310,7 +312,12 @@ function buildRuntimeReadyPayload(manifest: ManifestV1): RuntimeReadyPayload {
       },
       forward_headers:
         "Content-Type, X-Grokbot-Id, e o auth_header/auth_value configurados (ex. Authorization)",
-      events_forwarded: ["message_created", "manifest_published", "integration_test"],
+      events_forwarded: [
+        "message_created",
+        "manifest_published",
+        "integration_test",
+        "audience_activated",
+      ],
       note: "Relay configurado no admin. GET consulta; DELETE remove.",
     },
   };
@@ -339,6 +346,8 @@ export function buildLibraryRuntimeReadyPayload(
       runtime_token: runtimeToken,
       manifest_url: manifestUrl,
       tools_url: toolsUrl,
+      audiences_index_url: `${appUrl()}/api/library/v1/audiences`,
+      audiences_members_url_template: `${appUrl()}/api/library/v1/audiences/{audience_id}/members?offset=0&limit=25`,
       tools_post: {
         inbound: {
           name: "send_reply",
