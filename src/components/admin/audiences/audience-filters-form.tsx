@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LabelPicker } from "@/components/admin/label-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAudienceCampaign } from "./audience-campaign-context";
 import { useAudiencePageActions } from "./audience-action-bar";
@@ -115,21 +116,19 @@ export function AudienceFiltersForm() {
         onUpdateList={confirmRescan}
       />
 
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <Label htmlFor="audience-name" className="shrink-0 text-sm sm:w-28">
-            Nome
-          </Label>
-          <input
-            id="audience-name"
-            className={audienceSelectCls}
-            value={audienceName}
-            onChange={(e) => setAudienceName(e.target.value)}
-            placeholder="Ex.: Recuperação março"
-          />
-        </div>
-
+      <div className="flex max-w-3xl flex-col gap-6">
         <Card className="space-y-5 p-5">
+          <div className="space-y-2">
+            <Label htmlFor="audience-name">Nome do público</Label>
+            <Input
+              id="audience-name"
+              value={audienceName}
+              onChange={(e) => setAudienceName(e.target.value)}
+              placeholder="Ex.: Recuperação março"
+              maxLength={120}
+              autoComplete="off"
+            />
+          </div>
           <p className="text-sm font-medium">Tipo de conversa</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {(
