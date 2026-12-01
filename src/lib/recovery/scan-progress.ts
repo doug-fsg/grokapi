@@ -22,9 +22,9 @@ const PHASE_WEIGHT = {
 
 export function typicalMinutesForRecovery(useHeuristic: boolean, maxConversations: number): string {
   if (useHeuristic) {
-    if (maxConversations <= 50) return "1 a 3 min";
-    if (maxConversations <= 150) return "2 a 5 min";
-    return "3 a 8 min";
+    if (maxConversations <= 50) return "2 a 6 min";
+    if (maxConversations <= 150) return "4 a 12 min";
+    return "6 a 15 min";
   }
   if (maxConversations <= 100) return "30s a 2 min";
   return "1 a 3 min";

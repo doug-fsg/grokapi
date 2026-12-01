@@ -46,7 +46,7 @@ export function defaultRecoveryFilters(): RecoveryFilters {
     loseStages: [],
     winLabels: [],
     winStages: [],
-    useHeuristic: false,
+    useHeuristic: true,
     crmMatch: "any",
     whatsappOnly: false,
   };

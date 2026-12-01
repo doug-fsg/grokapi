@@ -10,7 +10,7 @@ import {
   pickKanbanStage,
 } from "@/lib/patterns/listing";
 import { loadRecentPublicMessages, messageLine } from "@/lib/patterns/corpus";
-import { classifyOutcomeFromLines } from "@/lib/patterns/outcome";
+import { evaluateRecoveryOpportunity } from "@/lib/recovery/heuristic";
 import { applyCohortMembers } from "@/lib/recovery/campaign-store";
 import {
   conversationLabels,
@@ -30,7 +30,8 @@ import {
 } from "@/lib/recovery/write-scan-progress";
 import { nowIso } from "@/lib/utils";
 
-const HEURISTIC_MSG_CAP = 25;
+const RECOVERY_MSG_CAP = 45;
+const RECOVERY_MSG_PAGES = 4;
 
 export async function runRecoveryCohortScan(
   grokbotId: string,
@@ -94,10 +95,15 @@ export async function runRecoveryCohortScan(
     const resolvedInboxBug =
       filters.status === "resolved" && filters.inboxId != null;
 
-    const listCap = Math.min(
-      Math.max(filters.maxConversations * 6, filters.maxConversations + exclude.size) + 50,
-      2000,
-    );
+    const listCap = filters.useHeuristic
+      ? Math.min(
+          Math.max(filters.maxConversations * 20, 400) + exclude.size + 50,
+          2000,
+        )
+      : Math.min(
+          Math.max(filters.maxConversations * 6, filters.maxConversations + exclude.size) + 50,
+          2000,
+        );
     const pool = await listConversationsMatching({
       client,
       status: filters.status,
@@ -120,8 +126,13 @@ export async function runRecoveryCohortScan(
       candidates.push(conv);
     }
 
-    const members: RecoveryPreviewMember[] = [];
-    const analyzeTotal = candidates.length;
+    const analyzeTotal = filters.useHeuristic
+      ? Math.min(
+          candidates.length,
+          Math.max(filters.maxConversations * 25, 350),
+        )
+      : candidates.length;
+    const scored: { member: RecoveryPreviewMember; score: number }[] = [];
 
     await writeRecoveryScanProgress(
       campaignId,
@@ -142,8 +153,9 @@ export async function runRecoveryCohortScan(
     );
 
     let analyzed = 0;
-    for (const conv of candidates) {
-      if (members.length >= filters.maxConversations) break;
+    for (let i = 0; i < candidates.length; i++) {
+      if (analyzed >= analyzeTotal) break;
+      const conv = candidates[i]!;
       analyzed += 1;
       const displayId = pickDisplayId(conv);
       if (!displayId) continue;
@@ -155,9 +167,18 @@ export async function runRecoveryCohortScan(
       let hadProposal = false;
       let lastClientSnippet: string | null = null;
 
+      let remarketingScore = 0;
+
       if (filters.useHeuristic) {
-        const msgs = await loadRecentPublicMessages(client, displayId, HEURISTIC_MSG_CAP, 2);
+        const msgs = await loadRecentPublicMessages(
+          client,
+          displayId,
+          RECOVERY_MSG_CAP,
+          RECOVERY_MSG_PAGES,
+        );
         const lines = msgs.map((m) => messageLine(m)).filter((l): l is string => Boolean(l));
+        if (!lines.length) continue;
+
         const clientLines = lines.filter((l) => l.startsWith("cliente:"));
         const lastClient = clientLines[clientLines.length - 1];
         if (lastClient) {
@@ -166,18 +187,18 @@ export async function runRecoveryCohortScan(
         const lastMsg = msgs[msgs.length - 1];
         const lastLine = lastMsg ? messageLine(lastMsg) : null;
         const lastFrom = lastLine?.startsWith("cliente:") ? "cliente" : lastLine ? "agente" : null;
-        const guess = classifyOutcomeFromLines(lines, {
-          status: convStatusOf(conv),
+        const convStatus = convStatusOf(conv);
+        const evalOp = evaluateRecoveryOpportunity(lines, {
+          status: convStatus,
           lastFrom,
-          auto: true,
         });
-        lostOpportunity = guess.lostOpportunity;
-        outcome = guess.outcome;
-        how = guess.how;
-        hadProposal = guess.hadProposal;
-        // Heurística enriquece; só remove fechamento claro (evita lotar com vendas ganhas).
-        if (guess.outcome === "fechou") continue;
-        if (guess.domain === "suporte") continue;
+        if (!evalOp.include) continue;
+
+        lostOpportunity = evalOp.lostOpportunity;
+        outcome = evalOp.outcome;
+        how = evalOp.how;
+        hadProposal = evalOp.hadProposal;
+        remarketingScore = evalOp.score;
       }
 
       const labels = conversationLabels(conv);
@@ -194,23 +215,29 @@ export async function runRecoveryCohortScan(
         had_proposal: hadProposal,
       });
 
-      members.push({
-        conversation_id: displayId,
-        contact_id: pickContactId(conv),
-        contact_name: pickContactName(conv, displayId),
-        conv_status: convStatus,
-        inbox_id: pickInboxId(conv),
-        stage,
-        labels,
-        lost_opportunity: lostOpportunity,
-        outcome,
-        how,
-        had_proposal: hadProposal,
-        last_client_snippet: lastClientSnippet,
-        loss_summary: insights.loss_summary,
-        approach_hint: insights.approach_hint,
+      scored.push({
+        score: filters.useHeuristic ? remarketingScore : 1,
+        member: {
+          conversation_id: displayId,
+          contact_id: pickContactId(conv),
+          contact_name: pickContactName(conv, displayId),
+          conv_status: convStatus,
+          inbox_id: pickInboxId(conv),
+          stage,
+          labels,
+          lost_opportunity: lostOpportunity,
+          outcome,
+          how,
+          had_proposal: hadProposal,
+          last_client_snippet: lastClientSnippet,
+          loss_summary: insights.loss_summary,
+          approach_hint: insights.approach_hint,
+        },
       });
 
+      if (!filters.useHeuristic && scored.length >= filters.maxConversations) break;
+
+      const membersFoundPreview = scored.length;
       await writeRecoveryScanProgress(campaignId, {
         phase: "analyzing",
         label: filters.useHeuristic
@@ -222,9 +249,12 @@ export async function runRecoveryCohortScan(
         conversationsListed: pool.length,
         conversationsAnalyzed: analyzed,
         conversationsAnalyzeTotal: analyzeTotal,
-        membersFound: members.length,
+        membersFound: membersFoundPreview,
       });
     }
+
+    scored.sort((a, b) => b.score - a.score);
+    const members = scored.slice(0, filters.maxConversations).map((s) => s.member);
 
     if (!members.length) {
       throw new Error(

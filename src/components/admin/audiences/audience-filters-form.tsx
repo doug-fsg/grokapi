@@ -201,7 +201,7 @@ export function AudienceFiltersForm() {
           <div className="flex flex-wrap gap-3">
             <AudienceToggleChip
               on={filters.useHeuristic}
-              label="Refinar com texto (exclui vendas fechadas)"
+              label="Refinar com texto (remarketing)"
               onToggle={() => setFilters({ ...filters, useHeuristic: !filters.useHeuristic })}
             />
             <AudienceToggleChip
@@ -236,8 +236,9 @@ export function AudienceFiltersForm() {
         {filterErr ? <p className="text-sm text-[var(--grokbott-danger)]">{filterErr}</p> : null}
         <p className="text-xs text-[var(--grokbott-text-secondary)]">
           O limite é quantas conversas entram na lista (inbox + tipo). Com{" "}
-          <strong>Refinar com texto</strong> ligado, conversas de suporte e fechamentos confirmados
-          são ignoradas.
+          <strong>Refinar com texto</strong>, lemos mais mensagens por conversa, priorizamos
+          propostas e interesse sem fechamento, e só excluímos venda fechada de verdade, suporte
+          puro e recusa explícita. A busca pode demorar alguns minutos a mais.
         </p>
         {active && listReady ? (
           <p className="text-xs text-[var(--grokbott-text-secondary)]">
