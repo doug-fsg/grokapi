@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   recoveryCampaigns,
@@ -247,9 +247,25 @@ export async function applyCohortMembers(opts: {
     .where(eq(recoveryCampaigns.id, opts.campaignId));
 }
 
+export async function listActiveMemberConversationIds(campaignId: string): Promise<string[]> {
+  const rows = await getDb()
+    .select({ conversationId: recoveryCohortMembers.conversationId })
+    .from(recoveryCohortMembers)
+    .where(
+      and(
+        eq(recoveryCohortMembers.campaignId, campaignId),
+        eq(recoveryCohortMembers.memberStatus, "active"),
+      ),
+    );
+  return rows.map((r) => r.conversationId);
+}
+
 export async function listCampaignPreviewMembers(
   campaignId: string,
+  opts?: { offset?: number; limit?: number },
 ): Promise<RecoveryPreviewMember[]> {
+  const offset = Math.max(0, opts?.offset ?? 0);
+  const limit = Math.min(Math.max(opts?.limit ?? 200, 1), 500);
   const rows = await getDb()
     .select()
     .from(recoveryCohortMembers)
@@ -259,7 +275,9 @@ export async function listCampaignPreviewMembers(
         eq(recoveryCohortMembers.memberStatus, "active"),
       ),
     )
-    .limit(200);
+    .orderBy(desc(sql`coalesce(${recoveryCohortMembers.enrolledAt}, '')`))
+    .offset(offset)
+    .limit(limit);
 
   return rows.map((row) => {
     const signals = jsonParse<Record<string, unknown>>(row.signalsJson ?? "{}", {});

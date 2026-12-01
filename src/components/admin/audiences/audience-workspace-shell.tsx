@@ -10,6 +10,7 @@ import {
 } from "./audience-action-bar";
 import { AudienceSectionSidebar } from "./audience-section-sidebar";
 import { cn } from "@/lib/utils";
+import { AudienceScanStatus } from "./audience-scan-status";
 
 const MOBILE_SECTIONS = [
   { slug: "filtros", label: "Montar busca" },
@@ -50,15 +51,18 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
           </div>
 
           {(error || msg || campaign?.scan_error || scanning) && (
-            <div className="space-y-1 text-sm" role="status">
+            <div className="space-y-2 text-sm">
               {error ? <p className="text-[var(--grokbott-danger)]">{error}</p> : null}
-              {msg ? <p className="text-[var(--grokbott-text-secondary)]">{msg}</p> : null}
+              {msg && !scanning ? (
+                <p className="text-[var(--grokbott-text-secondary)]">{msg}</p>
+              ) : null}
               {campaign?.scan_error ? (
                 <p className="text-[var(--grokbott-danger)]">{campaign.scan_error}</p>
               ) : null}
-              {scanning ? (
-                <p className="text-[var(--grokbott-text-secondary)]">Buscando no ManyTalks…</p>
-              ) : null}
+              <AudienceScanStatus
+                scanning={scanning}
+                scanProgressRaw={campaign?.scan_progress}
+              />
             </div>
           )}
 

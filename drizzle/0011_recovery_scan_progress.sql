@@ -1,0 +1,1 @@
+ALTER TABLE recovery_campaigns ADD COLUMN scan_progress_json TEXT;

@@ -57,9 +57,8 @@ export async function processJob(job: {
       const scanMode = payload.scanMode === "append" ? "append" : "fresh";
       let excludeConversationIds: string[] = [];
       if (scanMode === "append") {
-        const { listCampaignPreviewMembers } = await import("@/lib/recovery/campaign-store");
-        const rows = await listCampaignPreviewMembers(campaignId);
-        excludeConversationIds = rows.map((m) => m.conversation_id);
+        const { listActiveMemberConversationIds } = await import("@/lib/recovery/campaign-store");
+        excludeConversationIds = await listActiveMemberConversationIds(campaignId);
       }
       await runRecoveryCohortScan(grokbotId, campaignId, filters, mergePolicy, {
         excludeConversationIds:

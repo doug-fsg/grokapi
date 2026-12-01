@@ -23,6 +23,11 @@ import {
 import type { RecoveryFilters, RecoveryPreviewMember } from "@/lib/recovery/filters";
 import { recoveryFiltersLabel } from "@/lib/recovery/filters";
 import { buildRecoveryInsights } from "@/lib/recovery/member-insights";
+import { typicalMinutesForRecovery } from "@/lib/recovery/scan-progress";
+import {
+  clearRecoveryScanProgress,
+  writeRecoveryScanProgress,
+} from "@/lib/recovery/write-scan-progress";
 import { nowIso } from "@/lib/utils";
 
 const HEURISTIC_MSG_CAP = 25;
@@ -47,6 +52,9 @@ export async function runRecoveryCohortScan(
   const token = manytalksTokenFromEnc(secrets?.manytalksTokenEnc);
   if (!token) throw new Error("Token ManyTalks ausente.");
 
+  const startedAt = nowIso();
+  const typicalMinutes = typicalMinutesForRecovery(filters.useHeuristic, filters.maxConversations);
+
   await db
     .update(recoveryCampaigns)
     .set({
@@ -54,9 +62,21 @@ export async function runRecoveryCohortScan(
       scanError: null,
       filtersJson: JSON.stringify(filters),
       mergePolicy,
-      updatedAt: nowIso(),
+      updatedAt: startedAt,
     })
     .where(eq(recoveryCampaigns.id, campaignId));
+
+  await writeRecoveryScanProgress(
+    campaignId,
+    {
+      phase: "listing",
+      label: "Listando conversas no ManyTalks…",
+      startedAt,
+      typicalMinutes,
+      conversationsTarget: filters.maxConversations,
+    },
+    { force: true },
+  );
 
   try {
     const client = createManytalksClient({
@@ -74,13 +94,17 @@ export async function runRecoveryCohortScan(
     const resolvedInboxBug =
       filters.status === "resolved" && filters.inboxId != null;
 
+    const listCap = Math.min(
+      Math.max(filters.maxConversations * 6, filters.maxConversations + exclude.size) + 50,
+      2000,
+    );
     const pool = await listConversationsMatching({
       client,
       status: filters.status,
       inboxId: filters.inboxId,
       labels: filters.listLabels,
       allowedInboxIds,
-      max: Math.min(filters.maxConversations * 4 + exclude.size, 500),
+      max: listCap,
       whatsappOnly: filters.whatsappOnly,
       resolvedInboxBug,
     });
@@ -94,13 +118,33 @@ export async function runRecoveryCohortScan(
         continue;
       }
       candidates.push(conv);
-      if (candidates.length >= filters.maxConversations * 3 + exclude.size) break;
     }
 
     const members: RecoveryPreviewMember[] = [];
+    const analyzeTotal = candidates.length;
 
+    await writeRecoveryScanProgress(
+      campaignId,
+      {
+        phase: "analyzing",
+        label: filters.useHeuristic
+          ? "Analisando mensagens das conversas…"
+          : "Aplicando filtros de CRM e limite…",
+        startedAt,
+        typicalMinutes,
+        conversationsTarget: filters.maxConversations,
+        conversationsListed: pool.length,
+        conversationsAnalyzed: 0,
+        conversationsAnalyzeTotal: analyzeTotal,
+        membersFound: 0,
+      },
+      { force: true },
+    );
+
+    let analyzed = 0;
     for (const conv of candidates) {
       if (members.length >= filters.maxConversations) break;
+      analyzed += 1;
       const displayId = pickDisplayId(conv);
       if (!displayId) continue;
       if (exclude.has(displayId)) continue;
@@ -131,7 +175,9 @@ export async function runRecoveryCohortScan(
         outcome = guess.outcome;
         how = guess.how;
         hadProposal = guess.hadProposal;
-        if (!lostOpportunity) continue;
+        // Heurística enriquece; só remove fechamento claro (evita lotar com vendas ganhas).
+        if (guess.outcome === "fechou") continue;
+        if (guess.domain === "suporte") continue;
       }
 
       const labels = conversationLabels(conv);
@@ -164,6 +210,20 @@ export async function runRecoveryCohortScan(
         loss_summary: insights.loss_summary,
         approach_hint: insights.approach_hint,
       });
+
+      await writeRecoveryScanProgress(campaignId, {
+        phase: "analyzing",
+        label: filters.useHeuristic
+          ? "Analisando mensagens das conversas…"
+          : "Aplicando filtros de CRM e limite…",
+        startedAt,
+        typicalMinutes,
+        conversationsTarget: filters.maxConversations,
+        conversationsListed: pool.length,
+        conversationsAnalyzed: analyzed,
+        conversationsAnalyzeTotal: analyzeTotal,
+        membersFound: members.length,
+      });
     }
 
     if (!members.length) {
@@ -174,12 +234,30 @@ export async function runRecoveryCohortScan(
       );
     }
 
+    await writeRecoveryScanProgress(
+      campaignId,
+      {
+        phase: "saving",
+        label: "Salvando contatos na lista…",
+        startedAt,
+        typicalMinutes,
+        conversationsTarget: filters.maxConversations,
+        conversationsListed: pool.length,
+        conversationsAnalyzed: analyzed,
+        conversationsAnalyzeTotal: analyzeTotal,
+        membersFound: members.length,
+      },
+      { force: true },
+    );
+
     await applyCohortMembers({
       campaignId,
       grokbotId,
       mergePolicy,
       members,
     });
+
+    await clearRecoveryScanProgress(campaignId);
 
     await db
       .update(recoveryCampaigns)
@@ -194,6 +272,7 @@ export async function runRecoveryCohortScan(
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    await clearRecoveryScanProgress(campaignId);
     await db
       .update(recoveryCampaigns)
       .set({

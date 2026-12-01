@@ -34,6 +34,8 @@ import {
 import { enrichPreviewMember } from "@/lib/recovery/member-insights";
 import { sendAudienceActivatedToRuntime } from "@/lib/recovery/audience-activated";
 import type { RecoveryPreviewMember } from "@/lib/recovery/filters";
+import { typicalMinutesForRecovery } from "@/lib/recovery/scan-progress";
+import { writeRecoveryScanProgress } from "@/lib/recovery/write-scan-progress";
 
 async function kickQueue() {
   try {
@@ -71,7 +73,15 @@ export async function GET(
     draft;
   const stats = await campaignStats(campaign.id);
 
-  let memberRows = await listCampaignPreviewMembers(campaign.id);
+  const memberOffset = Math.max(0, Number(url.searchParams.get("memberOffset")) || 0);
+  const memberLimit = Math.min(
+    Math.max(Number(url.searchParams.get("memberLimit")) || 25, 1),
+    100,
+  );
+  let memberRows = await listCampaignPreviewMembers(campaign.id, {
+    offset: memberOffset,
+    limit: memberLimit,
+  });
   if (!memberRows.length) {
     const legacy = jsonParse<{ members?: RecoveryPreviewMember[] } | null>(
       campaign.previewJson,
@@ -141,13 +151,21 @@ export async function GET(
       name: campaign.name ?? "Público",
       status: campaign.status,
       scan_status: campaign.scanStatus,
+      scan_progress: campaign.scanProgressJson
+        ? jsonParse(campaign.scanProgressJson, null)
+        : null,
       scan_error: campaign.scanError,
       merge_policy: campaign.mergePolicy,
       relay_mode: audienceRelayMode(campaign),
       last_scan_at: campaign.lastScanAt,
       activated_at: campaign.activatedAt,
       stats,
-      preview: { members },
+      preview: {
+        members,
+        member_offset: memberOffset,
+        member_limit: memberLimit,
+        member_total: stats.total,
+      },
     },
     manytalks_account_id: bot.manytalksAccountId,
     draft_id: draft.id,
@@ -212,6 +230,10 @@ export async function POST(
           : "merge";
     const ts = nowIso();
     const relay = relayModeFromBody(body);
+    const typicalMinutes = typicalMinutesForRecovery(
+      filters.useHeuristic,
+      filters.maxConversations,
+    );
     await getDb()
       .update(recoveryCampaigns)
       .set({
@@ -225,6 +247,18 @@ export async function POST(
         ...namePatch,
       })
       .where(eq(recoveryCampaigns.id, campaign.id));
+
+    await writeRecoveryScanProgress(
+      campaign.id,
+      {
+        phase: "queued",
+        label: "Preparando busca no ManyTalks…",
+        startedAt: ts,
+        typicalMinutes,
+        conversationsTarget: filters.maxConversations,
+      },
+      { force: true },
+    );
 
     await enqueueJob("build_recovery_cohort", {
       grokbotId: id,

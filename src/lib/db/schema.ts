@@ -270,6 +270,7 @@ export const recoveryCampaigns = sqliteTable(
     relayMode: text("relay_mode").notNull().default("exclusive"),
     exclusiveInbound: integer("exclusive_inbound", { mode: "boolean" }).notNull().default(true),
     scanStatus: text("scan_status"),
+    scanProgressJson: text("scan_progress_json"),
     scanError: text("scan_error"),
     lastScanAt: text("last_scan_at"),
     previewJson: text("preview_json"),

@@ -22,12 +22,21 @@ export type CampaignView = {
   name?: string;
   status: string;
   scan_status: string | null;
+  scan_progress: unknown;
   scan_error: string | null;
   merge_policy: string;
   relay_mode?: "exclusive" | "hybrid";
   stats: { total: number };
-  preview: { members?: PreviewMember[] } | null;
+  last_scan_at?: string | null;
+  preview: {
+    members?: PreviewMember[];
+    member_total?: number;
+    member_offset?: number;
+    member_limit?: number;
+  } | null;
 };
+
+export const AUDIENCE_MEMBERS_PAGE_SIZE = 25;
 
 export type PreviewMember = {
   conversation_id: string;
@@ -62,6 +71,10 @@ type AudienceCampaignContextValue = {
   msg: string;
   filterErr: string | null;
   members: PreviewMember[];
+  membersTotal: number;
+  memberPage: number;
+  setMemberPage: (page: number) => void;
+  memberPageSize: number;
   active: boolean;
   listReady: boolean;
   scanning: boolean;
@@ -101,6 +114,7 @@ export function AudienceCampaignProvider({
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
+  const [memberPage, setMemberPage] = useState(1);
 
   const effectiveFilters = useMemo((): RecoveryFilters => {
     if (!crmOn) return { ...filters, loseLabels: [], loseStages: [] };
@@ -108,8 +122,13 @@ export function AudienceCampaignProvider({
   }, [filters, crmOn]);
 
   const load = useCallback(async () => {
-    const q = `?campaignId=${encodeURIComponent(campaignId)}`;
-    const r = await fetch(`/api/admin/grokbots/${grokbotId}/recovery-campaign${q}`);
+    const offset = (memberPage - 1) * AUDIENCE_MEMBERS_PAGE_SIZE;
+    const q = new URLSearchParams({
+      campaignId,
+      memberOffset: String(offset),
+      memberLimit: String(AUDIENCE_MEMBERS_PAGE_SIZE),
+    });
+    const r = await fetch(`/api/admin/grokbots/${grokbotId}/recovery-campaign?${q}`);
     const j = await r.json();
     if (!r.ok) {
       setError(j.error ?? "Falha ao carregar");
@@ -128,7 +147,7 @@ export function AudienceCampaignProvider({
     setRelayMode(j.campaign?.relay_mode === "hybrid" ? "hybrid" : "exclusive");
     setMergePolicy(j.campaign?.merge_policy === "replace" ? "replace" : "merge");
     setError("");
-  }, [grokbotId, campaignId]);
+  }, [grokbotId, campaignId, memberPage]);
 
   useEffect(() => {
     void load();
@@ -167,7 +186,7 @@ export function AudienceCampaignProvider({
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error ?? "Falha");
       const messages: Record<string, string> = {
-        scan: "Buscando contatos… a página atualiza sozinha.",
+        scan: "",
         refresh: "Atualizando a lista com os filtros atuais.",
         save: j.synced
           ? "Salvo e enviado ao Grok."
@@ -176,6 +195,7 @@ export function AudienceCampaignProvider({
         pause: "Público pausado.",
       };
       setMsg(messages[action] ?? "Ok.");
+      if (action === "scan" || action === "refresh") setMemberPage(1);
       await load();
       return true;
     } catch (e) {
@@ -188,8 +208,10 @@ export function AudienceCampaignProvider({
 
   const filterErr = assertRecoveryFilters(effectiveFilters);
   const members = campaign?.preview?.members ?? [];
+  const membersTotal =
+    campaign?.preview?.member_total ?? campaign?.stats?.total ?? members.length;
   const active = campaign?.status === "active";
-  const listReady = (campaign?.stats?.total ?? 0) > 0;
+  const listReady = membersTotal > 0;
 
   const value: AudienceCampaignContextValue = {
     grokbotId,
@@ -215,6 +237,10 @@ export function AudienceCampaignProvider({
     msg,
     filterErr,
     members,
+    membersTotal,
+    memberPage,
+    setMemberPage,
+    memberPageSize: AUDIENCE_MEMBERS_PAGE_SIZE,
     active,
     listReady,
     scanning,

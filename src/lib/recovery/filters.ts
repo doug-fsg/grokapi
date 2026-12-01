@@ -46,7 +46,7 @@ export function defaultRecoveryFilters(): RecoveryFilters {
     loseStages: [],
     winLabels: [],
     winStages: [],
-    useHeuristic: true,
+    useHeuristic: false,
     crmMatch: "any",
     whatsappOnly: false,
   };
@@ -95,10 +95,7 @@ export function normalizeRecoveryFilters(raw: unknown): RecoveryFilters {
 }
 
 export function assertRecoveryFilters(f: RecoveryFilters): string | null {
-  const hasCrm = f.loseLabels.length > 0 || f.loseStages.length > 0;
-  if (!hasCrm && !f.useHeuristic) {
-    return "Marque heurística de oportunidade perdida ou escolha etiquetas/estágios de perda.";
-  }
+  if (f.maxConversations < 1) return "Informe quantas conversas buscar (mínimo 1).";
   return null;
 }
 

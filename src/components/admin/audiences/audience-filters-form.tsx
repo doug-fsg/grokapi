@@ -12,6 +12,7 @@ import { useAudienceCampaign } from "./audience-campaign-context";
 import { useAudiencePageActions } from "./audience-action-bar";
 import { AudienceRescanDialog } from "./audience-rescan-dialog";
 import { AudienceOptionCard, AudienceToggleChip, audienceSelectCls } from "./audience-ui";
+import { parseRecoveryScanProgress } from "@/lib/recovery/scan-progress";
 
 function MaxContactsLabel({ max }: { max: number }) {
   return (
@@ -43,9 +44,12 @@ export function AudienceFiltersForm() {
     filterErr,
     listReady,
     scanning,
+    campaign,
     active,
     post,
   } = useAudienceCampaign();
+
+  const scanPct = parseRecoveryScanProgress(campaign?.scan_progress)?.percent;
 
   async function runScan(scanMode: "fresh" | "append") {
     const ok = await post("scan", {
@@ -90,7 +94,13 @@ export function AudienceFiltersForm() {
         disabled={Boolean(filterErr) || working !== null || scanning}
         onClick={onSearchClick}
       >
-        {scanning ? "Buscando…" : listReady ? "Buscar próximo lote" : "Buscar contatos"}
+        {scanning
+          ? scanPct != null && scanPct > 0
+            ? `Buscando… ${scanPct}%`
+            : "Buscando…"
+          : listReady
+            ? "Buscar próximo lote"
+            : "Buscar contatos"}
       </Button>
     </>,
     [
@@ -191,7 +201,7 @@ export function AudienceFiltersForm() {
           <div className="flex flex-wrap gap-3">
             <AudienceToggleChip
               on={filters.useHeuristic}
-              label="Sugerir perda pelo texto"
+              label="Refinar com texto (exclui vendas fechadas)"
               onToggle={() => setFilters({ ...filters, useHeuristic: !filters.useHeuristic })}
             />
             <AudienceToggleChip
@@ -224,6 +234,11 @@ export function AudienceFiltersForm() {
         ) : null}
 
         {filterErr ? <p className="text-sm text-[var(--grokbott-danger)]">{filterErr}</p> : null}
+        <p className="text-xs text-[var(--grokbott-text-secondary)]">
+          O limite é quantas conversas entram na lista (inbox + tipo). Com{" "}
+          <strong>Refinar com texto</strong> ligado, conversas de suporte e fechamentos confirmados
+          são ignoradas.
+        </p>
         {active && listReady ? (
           <p className="text-xs text-[var(--grokbott-text-secondary)]">
             Depois de atualizar a lista, use <strong>Salvar e enviar ao Grok</strong>.
