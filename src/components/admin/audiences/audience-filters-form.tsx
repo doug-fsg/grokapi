@@ -1,0 +1,232 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { LabelPicker } from "@/components/admin/label-picker";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { useAudienceCampaign } from "./audience-campaign-context";
+import { useAudiencePageActions } from "./audience-action-bar";
+import { AudienceRescanDialog } from "./audience-rescan-dialog";
+import { AudienceOptionCard, AudienceToggleChip, audienceSelectCls } from "./audience-ui";
+
+function MaxContactsLabel({ max }: { max: number }) {
+  return (
+    <div className="flex items-center justify-between">
+      <Label htmlFor="recovery-max">Limite desta busca</Label>
+      <span className="text-sm font-semibold tabular-nums text-[var(--grokbott-accent-sunset)]">
+        {max} contatos
+      </span>
+    </div>
+  );
+}
+
+export function AudienceFiltersForm() {
+  const router = useRouter();
+  const [rescanOpen, setRescanOpen] = useState(false);
+  const {
+    grokbotId,
+    campaignId,
+    filters,
+    setFilters,
+    crmOn,
+    setCrmOn,
+    inboxes,
+    accountLabels,
+    kanbanStages,
+    audienceName,
+    setAudienceName,
+    working,
+    filterErr,
+    listReady,
+    scanning,
+    active,
+    post,
+  } = useAudienceCampaign();
+
+  async function runScan(mergePolicy: "replace" | "merge" = "replace") {
+    const ok = await post("scan", { mergePolicy });
+    if (ok) router.push(`/grokbots/${grokbotId}/publicos/${campaignId}/contatos`);
+  }
+
+  function onSearchClick() {
+    if (listReady) {
+      setRescanOpen(true);
+      return;
+    }
+    void runScan("replace");
+  }
+
+  async function confirmRescan() {
+    setRescanOpen(false);
+    await runScan("replace");
+  }
+
+  useAudiencePageActions(
+    <>
+      {listReady ? (
+        <Button variant="outline" asChild>
+          <Link href={`/grokbots/${grokbotId}/publicos/${campaignId}/contatos`}>Ver contatos</Link>
+        </Button>
+      ) : null}
+      <Button
+        variant="outline"
+        disabled={Boolean(filterErr) || working !== null}
+        onClick={() => void post("save")}
+      >
+        {working === "save"
+          ? "Salvando…"
+          : active
+            ? "Salvar e enviar ao Grok"
+            : "Salvar"}
+      </Button>
+      <Button
+        variant="success"
+        disabled={Boolean(filterErr) || working !== null || scanning}
+        onClick={onSearchClick}
+      >
+        {scanning ? "Buscando…" : listReady ? "Buscar de novo" : "Buscar contatos"}
+      </Button>
+    </>,
+    [
+      grokbotId,
+      campaignId,
+      listReady,
+      filterErr,
+      working,
+      scanning,
+      active,
+      audienceName,
+      filters.maxConversations,
+      filters.status,
+    ],
+  );
+
+  return (
+    <>
+      <AudienceRescanDialog
+        open={rescanOpen}
+        onOpenChange={setRescanOpen}
+        busy={working === "scan" || scanning}
+        onUpdateList={confirmRescan}
+      />
+
+      <div className="flex flex-col gap-8">
+        <Card className="space-y-3 p-6">
+          <Label htmlFor="audience-name">Nome do público</Label>
+          <input
+            id="audience-name"
+            className={audienceSelectCls}
+            value={audienceName}
+            onChange={(e) => setAudienceName(e.target.value)}
+            placeholder="Ex.: Quem não fechou em março"
+          />
+        </Card>
+
+        <Card className="space-y-5 p-6">
+          <p className="text-sm font-medium">Tipo de conversa</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                ["resolved", "Encerradas", "Foco em recuperação"],
+                ["open", "Abertas", "Ainda em atendimento"],
+                ["all", "Todas", "Busca mais pesada"],
+              ] as const
+            ).map(([value, title, hint]) => (
+              <AudienceOptionCard
+                key={value}
+                selected={filters.status === value}
+                title={title}
+                hint={hint}
+                onClick={() => setFilters({ ...filters, status: value })}
+              />
+            ))}
+          </div>
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="recovery-inbox">Inbox</Label>
+              <select
+                id="recovery-inbox"
+                className={audienceSelectCls}
+                value={filters.inboxId ?? ""}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    inboxId: e.target.value ? Number(e.target.value) : null,
+                  })
+                }
+              >
+                <option value="">Todas do bot</option>
+                {inboxes.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name ?? i.id}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-3">
+              <MaxContactsLabel max={filters.maxConversations} />
+              <input
+                id="recovery-max"
+                type="range"
+                min={5}
+                max={200}
+                step={5}
+                value={filters.maxConversations}
+                onChange={(e) =>
+                  setFilters({
+                    ...filters,
+                    maxConversations: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-[var(--grokbott-accent-sunset)]"
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <AudienceToggleChip
+              on={filters.useHeuristic}
+              label="Sugerir perda pelo texto"
+              onToggle={() => setFilters({ ...filters, useHeuristic: !filters.useHeuristic })}
+            />
+            <AudienceToggleChip
+              on={filters.whatsappOnly}
+              label="Só WhatsApp"
+              onToggle={() => setFilters({ ...filters, whatsappOnly: !filters.whatsappOnly })}
+            />
+            <AudienceToggleChip
+              on={crmOn}
+              label="Etiqueta ou kanban"
+              onToggle={() => setCrmOn(!crmOn)}
+            />
+          </div>
+        </Card>
+
+        {crmOn ? (
+          <Card className="space-y-5 p-6">
+            <Label>Filtrar perda no CRM</Label>
+            <LabelPicker
+              options={accountLabels}
+              value={filters.loseLabels}
+              onChange={(loseLabels) => setFilters({ ...filters, loseLabels })}
+            />
+            <LabelPicker
+              options={kanbanStages}
+              value={filters.loseStages}
+              onChange={(loseStages) => setFilters({ ...filters, loseStages })}
+            />
+          </Card>
+        ) : null}
+
+        {filterErr ? <p className="text-sm text-[var(--grokbott-danger)]">{filterErr}</p> : null}
+        {active && listReady ? (
+          <p className="text-xs text-[var(--grokbott-text-secondary)]">
+            Depois de atualizar a lista, use <strong>Salvar e enviar ao Grok</strong>.
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}

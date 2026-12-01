@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,6 +24,7 @@ type Props = {
   dashboardSlug: string | null;
   busy: boolean;
   onSave: () => void;
+  onPayments: () => void;
   onPause: () => void;
   onActivate: () => void;
   onDelete: () => void;
@@ -42,6 +43,7 @@ export function GrokbotToolbar({
   dashboardSlug,
   busy,
   onSave,
+  onPayments,
   onPause,
   onActivate,
   onDelete,
@@ -184,7 +186,10 @@ export function GrokbotToolbar({
 
       <div className="flex flex-wrap items-center justify-end gap-1.5">
         <Button type="button" size="sm" className="h-7 px-2.5 text-xs" disabled={busy} onClick={onSave}>
-          {busy ? "Salvando…" : "Salvar"}
+          {busy ? "Publicando…" : "Publicar"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs" disabled={busy} onClick={onPayments}>
+          <CreditCard aria-hidden="true" className="size-3.5" /> Pagamentos
         </Button>
         {enabled ? (
           <Button

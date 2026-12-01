@@ -58,7 +58,7 @@ Você atende conversas da inbox **${inboxes}**. O operador já configurou relay 
 Todas as chamadas: header \`Authorization: Bearer ${token}\`
 
 1. **GET** \`${manifestUrl}\` — prompt, knowledge, regras (${knowledgeNote})
-2. **POST** \`${toolsUrl}\` — executar ação no ManyTalks/Asaas (o servidor guarda credenciais)
+2. **POST** \`${toolsUrl}\` — executar ações do agente e cobrar pela configuração publicada
 
 Corpo do POST /tools:
 \`\`\`json
@@ -70,6 +70,7 @@ Outbound (sem conversa no envelope): omita \`conversation_id\` ou use null:
 \`\`\`
 
 Tools ativas: ${tools.join(", ")}.
+Pagamentos: a cada pedido de cobrança, consulte o GET /manifest e siga o contrato em prompt.system_compiled. Consulte payments.offers e use send_payment_checkout com offer_id e manifest_version atuais. Essa ferramenta envia o checkout na própria conversa. Para confirmar pagamento, use payment_status. O catálogo publicado prevalece sobre valores recebidos na conversa ou na base de conhecimento.
 Contatos: pode criar/editar (search_contacts, create_contact, update_contact). **Nunca** excluir contato.
 Para falar com alguém sem conversa aberta: **start_conversation** (1 chamada — servidor cria/abre/atribui). Na rotina normal (cliente escreveu), use só **send_reply** — o servidor já pode ter atribuído você (campo manytalks.auto_assigned no envelope).
 

@@ -41,12 +41,14 @@ export async function runGrokTurn(input: {
       }
       return { content: msg.content ?? "", executed };
     }
+    const checkoutCall = msg.tool_calls.find((call) => call.function.name === "send_payment_checkout");
+    const calls = checkoutCall ? [checkoutCall] : msg.tool_calls;
     messages.push({
       role: "assistant",
       content: msg.content ?? null,
-      tool_calls: msg.tool_calls,
+      tool_calls: calls,
     });
-    for (const call of msg.tool_calls) {
+    for (const call of calls) {
       let args: Record<string, unknown> = {};
       try {
         args = JSON.parse(call.function.arguments || "{}");
@@ -73,6 +75,7 @@ export async function runGrokTurn(input: {
         kind: ok ? `tool:${call.function.name}` : `tool_error:${call.function.name}`,
         payload: { args, result, ok },
       });
+      if (checkoutCall && ok) return { content: "", executed };
       messages.push({
         role: "tool",
         tool_call_id: call.id,

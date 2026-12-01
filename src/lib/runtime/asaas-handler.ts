@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { domainEvents, grokbots, paymentEvents } from "@/lib/db/schema";
 import { loadPublishedManifest } from "@/lib/manifest/load-published";
-import { createManytalksClient } from "@/lib/manytalks/client";
+import { applyPaidActions } from "@/lib/payments/paid-actions";
 import { nowIso } from "@/lib/utils";
 
 type Payload = Record<string, unknown>;
@@ -18,6 +18,8 @@ export async function handleAsaasWebhook(grokbotId: string, body: Payload) {
 
   const manifest = await loadPublishedManifest(grokbotId);
   if (!manifest) return { skipped: true, reason: "manifesto não publicado" };
+  if (manifest.payments) return { skipped: true, reason: "pagamentos regidos pelo catálogo publicado" };
+  if (!manifest.asaas.api_key) return { skipped: true, reason: "Asaas desativado" };
   const event = String(body.event ?? "");
   const payment = (body.payment ?? body) as Payload;
   const asaasEventId = String(body.id ?? `${event}-${payment.id ?? crypto.randomUUID()}`);
@@ -59,36 +61,11 @@ export async function handleAsaasWebhook(grokbotId: string, body: Payload) {
     payment.externalReference ?? nested(payment, "metadata", "conversation_id") ?? "",
   );
   const contactId = Number(nested(payment, "metadata", "contact_id") ?? 0);
-  const client = createManytalksClient({
-    base: manifest.manytalks.base_url,
-    accountId: manifest.manytalks.account_id,
-    token: manifest.manytalks.api_access_token,
-  });
   const post = manifest.post_payment;
-  if (post.crm_enabled && convId) {
-    if (post.labels_on_paid.length) {
-      const current = await client.getLabels(convId).catch(() => []);
-      const list = Array.isArray(current)
-        ? current.map(String)
-        : ((current as { payload?: string[] })?.payload ?? []).map(String);
-      const next = Array.from(new Set([...list, ...post.labels_on_paid])).sort();
-      await client.setLabels(convId, next);
-    }
-    if (post.kanban_stage_on_paid && manifest.kanban.pipeline_id && contactId) {
-      await client.moveKanban(contactId, manifest.kanban.pipeline_id, {
-        stage_id: post.kanban_stage_on_paid,
-        position: 0,
-      });
-    }
-  }
-  if (post.message_enabled && convId && post.message_template) {
-    const nome = String(payment.customerName ?? payment.customer ?? "cliente");
-    const valor = String(payment.value ?? "");
-    const text = post.message_template
-      .replaceAll("{{nome}}", nome)
-      .replaceAll("{{valor}}", valor);
-    await client.sendMessage(convId, text);
-  }
+  if (convId) await applyPaidActions(manifest, {
+    conversationId: convId, contactId: contactId || null,
+    amount: String(payment.value ?? ""), customerName: String(payment.customerName ?? payment.customer ?? "cliente"),
+  });
   const { writeActionLog } = await import("@/lib/logs/write");
   await writeActionLog({
     grokbotId,

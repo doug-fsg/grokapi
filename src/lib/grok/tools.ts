@@ -162,43 +162,37 @@ export function toolsFromPolicy(manifest: ManifestV1) {
       },
     });
   }
-  if (p.create_payment_link && manifest.asaas.allow_payment_link) {
-    tools.push({
-      type: "function",
-      function: {
-        name: "create_payment_link",
-        description:
-          "Asaas: cria link (name, value; description opcional). api_key no servidor. Retorna url.",
-        parameters: {
-          type: "object",
-          properties: {
-            name: { type: "string" },
-            value: { type: "number" },
-            description: { type: "string" },
+  if (manifest.payments?.settlement && p.send_reply && manifest.payments.offers.length) {
+    const ids = manifest.payments.offers.map((offer) => offer.id);
+    tools.push(
+      {
+        type: "function",
+        function: {
+          name: "send_payment_checkout",
+          description: "Envia na conversa o checkout da oferta publicada após o cliente confirmar a compra. O servidor controla produto, valor, split e mensagem. Encerre o turno quando sent:true.",
+          parameters: {
+            type: "object", additionalProperties: false,
+            properties: {
+              offer_id: { type: "string", enum: ids },
+              manifest_version: { type: "integer", enum: [manifest.manifest_version] },
+            },
+            required: ["offer_id", "manifest_version"],
           },
-          required: ["name", "value"],
         },
       },
-    });
-  }
-  if (p.create_pix_charge && manifest.asaas.allow_pix_copy) {
-    tools.push({
-      type: "function",
-      function: {
-        name: "create_pix_charge",
-        description:
-          "Asaas: PIX (customer_name, value). api_key no servidor. Retorna copia-e-cola.",
-        parameters: {
-          type: "object",
-          properties: {
-            customer_name: { type: "string" },
-            value: { type: "number" },
-            description: { type: "string" },
+      {
+        type: "function",
+        function: {
+          name: "payment_status",
+          description: "Consulta o estado verificado do checkout da oferta na conversa atual.",
+          parameters: {
+            type: "object", additionalProperties: false,
+            properties: { offer_id: { type: "string", enum: ids } },
+            required: ["offer_id"],
           },
-          required: ["customer_name", "value"],
         },
       },
-    });
+    );
   }
   return tools;
 }

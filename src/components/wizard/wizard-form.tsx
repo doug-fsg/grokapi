@@ -16,7 +16,7 @@ const STEPS = [
   "Inboxes",
   "Base",
   "Funil",
-  "Asaas",
+  "Pós-pagamento",
   "Dashboard",
 ];
 
@@ -49,10 +49,6 @@ export function WizardForm() {
   const [stages, setStages] = useState<string[]>([]);
   const [pauseStages, setPauseStages] = useState<string[]>([]);
   const [objetivoStageId, setObjetivoStageId] = useState<string | null>(null);
-  const [asaasEnv, setAsaasEnv] = useState("sandbox");
-  const [asaasKey, setAsaasKey] = useState("");
-  const [allowLink, setAllowLink] = useState(true);
-  const [allowPix, setAllowPix] = useState(false);
   const [postCrm, setPostCrm] = useState(true);
   const [postMsg, setPostMsg] = useState(true);
   const [postTpl, setPostTpl] = useState("Recebemos, {{nome}}! Valor {{valor}}.");
@@ -197,43 +193,21 @@ export function WizardForm() {
               send_reply: true,
               set_conversation_labels: true,
               move_kanban_card: Boolean(kanbanEnabled && pipelineId),
-              create_payment_link: allowLink,
-              create_pix_charge: allowPix,
             },
           }),
         });
       }
       if (step === 4) {
-        if (asaasKey) {
-          await json(`/api/admin/grokbots/${id}/secrets`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ asaasApiKey: asaasKey }),
-          });
-        }
         await json(`/api/admin/grokbots/${id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            asaas: {
-              environment: asaasEnv,
-              allow_payment_link: allowLink,
-              allow_pix_copy: allowPix,
-              split_note: "Split configurado no painel Asaas da subconta",
-            },
             postPayment: {
               crm_enabled: postCrm,
               labels_on_paid: ["pago"],
               kanban_stage_on_paid: "Ganho",
               message_enabled: postMsg,
               message_template: postTpl,
-            },
-            toolsPolicy: {
-              send_reply: true,
-              set_conversation_labels: true,
-              move_kanban_card: Boolean(kanbanEnabled && pipelineId),
-              create_payment_link: allowLink,
-              create_pix_charge: allowPix,
             },
           }),
         });
@@ -453,25 +427,9 @@ export function WizardForm() {
       )}
       {step === 4 && (
         <div className="space-y-3">
-          <Label>Ambiente</Label>
-          <select
-            className="h-9 w-full rounded-md border border-input bg-[var(--grokbott-surface-1)]"
-            value={asaasEnv}
-            onChange={(e) => setAsaasEnv(e.target.value)}
-          >
-            <option value="sandbox">Sandbox</option>
-            <option value="production">Produção</option>
-          </select>
-          <Label>API key da subconta</Label>
-          <Input type="password" value={asaasKey} onChange={(e) => setAsaasKey(e.target.value)} />
-          <label className="flex gap-2 text-sm">
-            <input type="checkbox" checked={allowLink} onChange={(e) => setAllowLink(e.target.checked)} />
-            Permitir link
-          </label>
-          <label className="flex gap-2 text-sm">
-            <input type="checkbox" checked={allowPix} onChange={(e) => setAllowPix(e.target.checked)} />
-            Permitir PIX copia e cola
-          </label>
+          <p className="text-sm text-[var(--grokbott-text-secondary)]">
+            Depois de criar o agente, abra Pagamentos para conectar o vendedor e cadastrar os produtos.
+          </p>
           <label className="flex gap-2 text-sm">
             <input type="checkbox" checked={postCrm} onChange={(e) => setPostCrm(e.target.checked)} />
             Pós-pagamento: labels + kanban
@@ -513,7 +471,6 @@ export function WizardForm() {
                 <p>Dashboard: {dashUrl}</p>
                 {runtimeToken && <p>Runtime token: {runtimeToken}</p>}
                 <p>Webhook ManyTalks: /api/hooks/manytalks</p>
-                <p>Webhook Asaas: /api/hooks/asaas/{id}</p>
               </div>
             </div>
           )}

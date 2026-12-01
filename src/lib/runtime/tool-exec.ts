@@ -11,7 +11,6 @@ import {
   assignConversationToAgent,
   runStartConversation,
 } from "@/lib/manytalks/conversation-lifecycle";
-import { createAsaasClient, createPixWithCustomer } from "@/lib/asaas/client";
 import { searchKnowledge } from "@/lib/knowledge/entries";
 import {
   ManytalksSendErrorException,
@@ -20,6 +19,7 @@ import {
 import { emitDomainEvent } from "@/lib/runtime/domain-events";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { nowIso } from "@/lib/utils";
+import { paymentStatus, sendPaymentCheckout } from "@/lib/payments/checkout";
 
 function mt(manifest: ManifestV1) {
   return createManytalksClient({
@@ -35,6 +35,11 @@ export async function executeTool(
   name: string,
   args: Record<string, unknown>,
 ) {
+  if (name === "send_payment_checkout") return sendPaymentCheckout(manifest, ctx.conversationId, args);
+  if (name === "payment_status") return paymentStatus(manifest.grokbot.id, ctx.conversationId, args);
+  if (name === "create_payment_link" || name === "create_pix_charge") {
+    throw new Error("Use o catálogo publicado e send_payment_checkout.");
+  }
   const client = mt(manifest);
   if (name === "delete_contact") {
     throw new Error("Excluir contato é proibido neste ManyTalks Bot.");
@@ -172,33 +177,6 @@ export async function executeTool(
     }
     await assignConversationToAgent(client, ctx.conversationId, assigneeId);
     return { ok: true, assignee_id: assigneeId, conversation_id: String(ctx.conversationId) };
-  }
-  if (name === "create_payment_link") {
-    if (!manifest.asaas.allow_payment_link || !manifest.asaas.api_key) {
-      throw new Error("Link de pagamento desabilitado ou Asaas sem chave.");
-    }
-    const asaas = createAsaasClient(manifest.asaas.environment, manifest.asaas.api_key);
-    const link = await asaas.createPaymentLink({
-      name: String(args.name ?? "Cobrança"),
-      value: Number(args.value),
-      description: args.description ? String(args.description) : undefined,
-    });
-    return { url: link.url, id: link.id };
-  }
-  if (name === "create_pix_charge") {
-    if (!manifest.asaas.allow_pix_copy || !manifest.asaas.api_key) {
-      throw new Error("PIX desabilitado ou Asaas sem chave.");
-    }
-    const pix = await createPixWithCustomer(
-      manifest.asaas.environment,
-      manifest.asaas.api_key,
-      {
-        name: String(args.customer_name ?? "Cliente"),
-        value: Number(args.value),
-        description: args.description ? String(args.description) : undefined,
-      },
-    );
-    return pix;
   }
   throw new Error(`Tool desconhecida: ${name}`);
 }

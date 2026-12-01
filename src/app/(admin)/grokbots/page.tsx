@@ -20,6 +20,13 @@ type PlaybookStatus = {
   progress?: ScanProgress | null;
 } | null;
 
+type RecoveryStatus = {
+  status: string;
+  scan_status: string | null;
+  member_count: number;
+  proactive_sent: number;
+} | null;
+
 type Bot = {
   id: string;
   name: string;
@@ -28,6 +35,7 @@ type Bot = {
   lastHealthAt: string | null;
   manytalksAccountId: number;
   playbook?: PlaybookStatus;
+  recovery?: RecoveryStatus;
 };
 
 function playbookButtonLabel(pb: PlaybookStatus): string {
@@ -64,12 +72,15 @@ export default function GrokBotsPage() {
   }, []);
 
   const anyAnalyzing = bots.some((b) => isPlaybookBusy(b.playbook ?? null));
+  const anyRecoveryScan = bots.some(
+    (b) => b.recovery?.scan_status === "pending" || b.recovery?.scan_status === "running",
+  );
 
   useEffect(() => {
-    if (!anyAnalyzing) return;
+    if (!anyAnalyzing && !anyRecoveryScan) return;
     const t = setInterval(() => void load(), 1500);
     return () => clearInterval(t);
-  }, [anyAnalyzing]);
+  }, [anyAnalyzing, anyRecoveryScan]);
 
   async function confirmDelete() {
     if (!deleteBot) return;
@@ -135,6 +146,13 @@ export default function GrokBotsPage() {
                 </div>
               </button>
               <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="ghost" asChild>
+                  <Link href={`/grokbots/${b.id}/publicos`}>
+                    {b.recovery?.status === "active"
+                      ? `Públicos (${b.recovery.member_count})`
+                      : "Públicos"}
+                  </Link>
+                </Button>
                 <Button
                   size="sm"
                   variant="ghost"

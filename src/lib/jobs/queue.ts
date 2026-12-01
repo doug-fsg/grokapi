@@ -3,9 +3,8 @@ import { getDb } from "@/lib/db";
 import { jobs } from "@/lib/db/schema";
 import { nowIso } from "@/lib/utils";
 
-export async function enqueueJob(type: string, payload: unknown, runAt = nowIso()) {
+export async function enqueueJob(type: string, payload: unknown, runAt = nowIso(), id: string = crypto.randomUUID()) {
   const db = getDb();
-  const id = crypto.randomUUID();
   await db.insert(jobs).values({
     id,
     type,
@@ -14,7 +13,7 @@ export async function enqueueJob(type: string, payload: unknown, runAt = nowIso(
     runAt,
     attempts: 0,
     createdAt: nowIso(),
-  });
+  }).onConflictDoNothing();
   return id;
 }
 
@@ -32,7 +31,7 @@ export async function claimPendingJobs(limit = 5) {
 
     const updated = await db
       .update(jobs)
-      .set({ status: "running", attempts: job.attempts + 1 })
+      .set({ status: "running", runAt: nowIso(), attempts: job.attempts + 1 })
       .where(and(eq(jobs.id, job.id), eq(jobs.status, "pending")))
       .returning();
     if (updated[0]) claimed.push(updated[0]);

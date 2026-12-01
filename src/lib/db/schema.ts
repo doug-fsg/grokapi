@@ -253,3 +253,56 @@ export const patternScans = sqliteTable(
   },
   (t) => [index("pattern_scans_bot_created_idx").on(t.grokbotId, t.createdAt)],
 );
+
+export const recoveryCampaigns = sqliteTable(
+  "recovery_campaigns",
+  {
+    id: text("id").primaryKey(),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("draft"),
+    name: text("name"),
+    filtersJson: text("filters_json"),
+    firstMessageTemplate: text("first_message_template"),
+    mergePolicy: text("merge_policy").notNull().default("merge"),
+    /** exclusive = só união dos públicos ativos; hybrid = resto segue regras normais. */
+    relayMode: text("relay_mode").notNull().default("exclusive"),
+    exclusiveInbound: integer("exclusive_inbound", { mode: "boolean" }).notNull().default(true),
+    scanStatus: text("scan_status"),
+    scanError: text("scan_error"),
+    lastScanAt: text("last_scan_at"),
+    previewJson: text("preview_json"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+    activatedAt: text("activated_at"),
+  },
+  (t) => [index("recovery_campaigns_bot_status_idx").on(t.grokbotId, t.status)],
+);
+
+export const recoveryCohortMembers = sqliteTable(
+  "recovery_cohort_members",
+  {
+    id: text("id").primaryKey(),
+    campaignId: text("campaign_id")
+      .notNull()
+      .references(() => recoveryCampaigns.id, { onDelete: "cascade" }),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").notNull(),
+    contactId: integer("contact_id"),
+    convStatus: text("conv_status").notNull(),
+    inboxId: integer("inbox_id"),
+    signalsJson: text("signals_json"),
+    proactiveStatus: text("proactive_status").notNull().default("pending"),
+    proactiveAt: text("proactive_at"),
+    memberStatus: text("member_status").notNull().default("active"),
+    enrolledAt: text("enrolled_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("recovery_cohort_campaign_conv_uniq").on(t.campaignId, t.conversationId),
+    index("recovery_cohort_bot_conv_idx").on(t.grokbotId, t.conversationId, t.memberStatus),
+    index("recovery_cohort_bot_contact_idx").on(t.grokbotId, t.contactId, t.memberStatus),
+  ],
+);

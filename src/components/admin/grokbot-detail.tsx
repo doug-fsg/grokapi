@@ -16,6 +16,7 @@ import { RuntimePanel } from "@/components/admin/runtime-panel";
 import { BotGoLiveChecklist } from "@/components/admin/bot-go-live-checklist";
 import { KanbanModal } from "@/components/admin/kanban-modal";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
+import { PaymentSettingsModal } from "@/components/admin/payment-settings-modal";
 
 type InboxRow = { inboxId: number; inboxName: string | null };
 type Detail = {
@@ -79,6 +80,7 @@ export function GrokbotDetail({ id }: { id: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmActivate, setConfirmActivate] = useState(false);
   const [kanbanOpen, setKanbanOpen] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
 
   const load = async () => {
     const r = await fetch(`/api/admin/grokbots/${id}`);
@@ -127,6 +129,8 @@ export function GrokbotDetail({ id }: { id: string }) {
           allow_pix_copy: Boolean(preview.asaas.allow_pix_copy),
         },
         hasKnowledge: Boolean(preview.prompt?.knowledge_entries?.length),
+        payments: preview.payments,
+        manifestVersion: preview.manifest_version,
         executeToolsBeforeReply:
           preview.conversation_rules?.execute_tools_before_reply ?? true,
       });
@@ -285,6 +289,7 @@ export function GrokbotDetail({ id }: { id: string }) {
         dashboardSlug={data.dashboard?.slug ?? null}
         busy={busy}
         onSave={() => void save()}
+        onPayments={() => setPaymentsOpen(true)}
         onPause={() => void togglePause(true)}
         onActivate={() => setConfirmActivate(true)}
         onDelete={() => setConfirmDelete(true)}
@@ -294,6 +299,22 @@ export function GrokbotDetail({ id }: { id: string }) {
           setData((cur) => (cur ? { ...cur, dashboard: { slug } } : cur))
         }
       />
+
+      <p className="text-sm">
+        <Link
+          href={`/grokbots/${id}/publicos`}
+          className="font-medium text-[var(--grokbott-accent-sunset)] hover:underline"
+        >
+          Públicos
+        </Link>
+        <span className="text-[var(--grokbott-text-secondary)]">
+          {" "}
+          — listas de contatos e ativação para o Grok
+        </span>
+      </p>
+
+      <PaymentSettingsModal grokbotId={id} open={paymentsOpen} onOpenChange={setPaymentsOpen}
+        onSaved={() => { setError(""); setMsg("Pagamentos salvos. Clique em Publicar para aplicar o catálogo."); }} />
 
       <ConfirmModal
         open={confirmDelete}
@@ -310,7 +331,7 @@ export function GrokbotDetail({ id }: { id: string }) {
         open={confirmActivate}
         onOpenChange={setConfirmActivate}
         title="Ativar ManyTalks Bot?"
-        description="O bot passa a atender: webhooks ManyTalks/Asaas e a API de manifest ficam ligados. Só ative se já publicou e conectou o Grok."
+        description="O bot passa a atender pelo ManyTalks e pela Library API. Ative após publicar e conectar o Grok."
         confirmLabel="Sim, ativar"
         success
         busy={busy}
@@ -322,7 +343,7 @@ export function GrokbotDetail({ id }: { id: string }) {
 
       {!b.enabled && (
         <Card className="border-[var(--grokbott-warning)] text-sm">
-          Pausado: webhooks ManyTalks/Asaas e API de manifest ignorados (403).
+          Atendimento pausado. Pagamentos já iniciados continuam sendo conciliados.
         </Card>
       )}
       {b.lastError && (
@@ -333,7 +354,6 @@ export function GrokbotDetail({ id }: { id: string }) {
 
       <BotGoLiveChecklist
         grokbotId={id}
-        paymentsEnabled={Boolean(tools.create_payment_link || tools.create_pix_charge)}
         busy={busy}
         onMsg={setMsg}
         onError={setError}

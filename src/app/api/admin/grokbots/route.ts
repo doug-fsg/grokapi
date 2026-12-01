@@ -6,16 +6,20 @@ import { grokbots } from "@/lib/db/schema";
 import { adminGuard, fail } from "@/lib/admin/http";
 import { createGrokbot } from "@/lib/admin/grokbot-service";
 import { getLatestPlaybookStatusByBot } from "@/lib/patterns/scan";
+import { getRecoveryStatusByBot } from "@/lib/recovery/status";
 
 export async function GET() {
   const { error } = await adminGuard();
   if (error) return error;
   const rows = await getDb().select().from(grokbots).orderBy(desc(grokbots.updatedAt));
-  const playbookByBot = await getLatestPlaybookStatusByBot(rows.map((r) => r.id));
+  const ids = rows.map((r) => r.id);
+  const playbookByBot = await getLatestPlaybookStatusByBot(ids);
+  const recoveryByBot = await getRecoveryStatusByBot(ids);
   return NextResponse.json({
     grokbots: rows.map((r) => ({
       ...r,
       playbook: playbookByBot[r.id] ?? null,
+      recovery: recoveryByBot[r.id] ?? null,
     })),
   });
 }

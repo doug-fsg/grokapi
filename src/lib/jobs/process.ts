@@ -1,4 +1,4 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   dashboardDailyStats,
@@ -10,6 +10,8 @@ import {
 import { handleManytalksWebhook, recordBotError } from "@/lib/runtime/manytalks-handler";
 import { handleAsaasWebhook } from "@/lib/runtime/asaas-handler";
 import { jsonParse, nowIso } from "@/lib/utils";
+import { reconcileAsaas, reconcileMercadoPago } from "@/lib/payments/reconcile";
+import { processCheckoutPaidActions } from "@/lib/payments/paid-actions";
 import { claimPendingJobs, completeJob, failJob } from "./queue";
 
 export async function processJob(job: {
@@ -23,6 +25,18 @@ export async function processJob(job: {
       await handleManytalksWebhook(payload);
     } else if (job.type === "process_asaas_webhook") {
       await handleAsaasWebhook(String(payload.grokbotId), payload.body as Record<string, unknown>);
+    } else if (job.type === "process_mercado_pago_payment") {
+      await reconcileMercadoPago({
+        paymentId: String(payload.paymentId ?? ""), grokbotId: String(payload.grokbotId ?? ""),
+        sellerId: String(payload.sellerId ?? ""),
+      });
+    } else if (job.type === "process_asaas_checkout") {
+      await reconcileAsaas({
+        grokbotId: String(payload.grokbotId ?? ""), checkoutId: String(payload.checkoutId ?? ""),
+        reference: String(payload.reference ?? ""), status: String(payload.status ?? ""),
+      });
+    } else if (job.type === "process_checkout_paid_actions") {
+      await processCheckoutPaidActions(String(payload.checkoutId ?? ""));
     } else if (job.type === "aggregate_dashboard_daily") {
       const grokbotId = String(payload.grokbotId ?? "");
       if (grokbotId === "*") {
@@ -31,6 +45,22 @@ export async function processJob(job: {
       } else if (grokbotId) {
         await aggregateDashboard(grokbotId);
       }
+    } else if (job.type === "build_recovery_cohort") {
+      const grokbotId = String(payload.grokbotId ?? "");
+      const campaignId = String(payload.campaignId ?? "");
+      if (!grokbotId || !campaignId) throw new Error("build_recovery_cohort exige grokbotId e campaignId");
+      const { normalizeRecoveryFilters } = await import("@/lib/recovery/filters");
+      const { runRecoveryCohortScan } = await import("@/lib/recovery/scan");
+      const filters = normalizeRecoveryFilters(payload.filters);
+      const mergePolicy =
+        payload.mergePolicy === "replace" ? ("replace" as const) : ("merge" as const);
+      await runRecoveryCohortScan(grokbotId, campaignId, filters, mergePolicy);
+    } else if (job.type === "run_recovery_outreach") {
+      const grokbotId = String(payload.grokbotId ?? "");
+      const campaignId = String(payload.campaignId ?? "");
+      if (!grokbotId || !campaignId) throw new Error("run_recovery_outreach exige grokbotId e campaignId");
+      const { runRecoveryOutreach } = await import("@/lib/recovery/outreach");
+      await runRecoveryOutreach(campaignId, grokbotId);
     } else if (job.type === "scan_win_patterns") {
       const grokbotId = String(payload.grokbotId ?? "");
       const scanId = String(payload.scanId ?? "");
@@ -79,7 +109,12 @@ export async function processJob(job: {
     await completeJob(job.id);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (payload.grokbotId && job.type !== "scan_win_patterns") {
+    if (
+      payload.grokbotId &&
+      job.type !== "scan_win_patterns" &&
+      job.type !== "build_recovery_cohort" &&
+      job.type !== "run_recovery_outreach"
+    ) {
       await recordBotError(String(payload.grokbotId), msg);
     }
     await failJob(job.id, msg);
@@ -89,10 +124,16 @@ export async function processJob(job: {
 export async function drainJobs(limit = 8) {
   const { recoverStuckScanJobs } = await import("@/lib/patterns/cancel");
   await recoverStuckScanJobs();
+  await getDb().update(jobs).set({ status: "pending" }).where(and(
+    eq(jobs.status, "running"),
+    inArray(jobs.type, ["process_mercado_pago_payment", "process_asaas_checkout", "process_checkout_paid_actions"]),
+    lt(jobs.runAt, new Date(Date.now() - 3 * 60_000).toISOString()),
+  ));
   const claimed = await claimPendingJobs(limit);
   // Scans longos um a um: evita marcar vários como running e travar a fila.
-  const scans = claimed.filter((j) => j.type === "scan_win_patterns");
-  const others = claimed.filter((j) => j.type !== "scan_win_patterns");
+  const longJobs = new Set(["scan_win_patterns", "build_recovery_cohort", "run_recovery_outreach"]);
+  const scans = claimed.filter((j) => longJobs.has(j.type));
+  const others = claimed.filter((j) => !longJobs.has(j.type));
   for (const job of others) {
     await processJob(job);
   }

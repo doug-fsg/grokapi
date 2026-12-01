@@ -35,6 +35,7 @@ import {
 } from "@/lib/manifest/system-prompt";
 import { defaultManytalksAssigneeId } from "@/lib/manytalks/default-assignee";
 import { normalizeConversationRules } from "@/lib/runtime/relay-assignee-filter";
+import { compilePayments } from "@/lib/payments/settings";
 
 export async function loadGrokbotBundle(grokbotId: string) {
   const db = getDb();
@@ -86,12 +87,17 @@ function compileSystem(
 
 export async function compileManifest(
   grokbotId: string,
-  opts: { includeSecrets: boolean },
+  opts: { includeSecrets: boolean; publish?: boolean },
 ): Promise<ManifestV1 | null> {
   const bundle = await loadGrokbotBundle(grokbotId);
   if (!bundle?.config) return null;
   const { bot, config, secrets, inboxes, rules, dash } = bundle;
+  const payments = await compilePayments(grokbotId, Boolean(opts.publish)) ??
+    { provider: "disabled" as const, offers: [] };
+  const version = bot.manifestVersion + (opts.publish ? 1 : 0);
   const tools = { ...defaultToolsPolicy, ...jsonParse(config.toolsPolicyJson, {}) };
+  tools.create_payment_link = false;
+  tools.create_pix_charge = false;
   const labels = jsonParse(config.labelsJson, emptyLabels());
   const kanbanCfg = jsonParse(config.kanbanJson, emptyKanban());
   const asaasCfg = jsonParse(config.asaasJson, emptyAsaas());
@@ -127,8 +133,8 @@ export async function compileManifest(
   };
   const asaasForPrompt: RuntimeSystemInput["asaas"] = {
     environment: asaasCfg.environment ?? "sandbox",
-    allow_payment_link: asaasCfg.allow_payment_link ?? tools.create_payment_link,
-    allow_pix_copy: asaasCfg.allow_pix_copy ?? tools.create_pix_charge,
+    allow_payment_link: false,
+    allow_pix_copy: false,
   };
   const systemText = compileSystem(
     config.knowledge,
@@ -142,10 +148,9 @@ export async function compileManifest(
     ? decryptSecret(secrets.manytalksTokenEnc)
     : "";
   const mtToken = opts.includeSecrets ? resolveManytalksToken(botMt) : "";
-  const asaasKey = opts.includeSecrets ? decryptSecret(secrets?.asaasApiKeyEnc) : "";
   const body: Omit<ManifestV1, "etag"> = {
     schema_version: "1.0",
-    manifest_version: bot.manifestVersion,
+    manifest_version: version,
     grokbot: { id: bot.id, name: bot.name, enabled: bot.enabled },
     manytalks: {
       base_url: bot.manytalksBase || manytalksBase(),
@@ -179,12 +184,13 @@ export async function compileManifest(
     },
     asaas: {
       environment: asaasCfg.environment ?? "sandbox",
-      api_key: asaasKey,
-      allow_payment_link: asaasCfg.allow_payment_link ?? tools.create_payment_link,
-      allow_pix_copy: asaasCfg.allow_pix_copy ?? tools.create_pix_charge,
-      split_note: asaasCfg.split_note ?? "",
+      api_key: "",
+      allow_payment_link: asaasForPrompt.allow_payment_link,
+      allow_pix_copy: asaasForPrompt.allow_pix_copy,
+      split_note: "",
     },
     post_payment: post,
+    payments,
     conversation_rules: conv,
     dashboard: {
       slug: dash?.slug ?? null,

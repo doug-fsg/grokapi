@@ -29,8 +29,6 @@ const TOOLS: { key: keyof ToolsDraft; label: string; hint: string }[] = [
   { key: "move_kanban_card", label: "Mover no funil", hint: "Só com funil ligado" },
   { key: "create_contact", label: "Criar contato", hint: "Nunca exclui" },
   { key: "update_contact", label: "Editar contato", hint: "PATCH — nunca exclui" },
-  { key: "create_payment_link", label: "Link de pagamento", hint: "Asaas" },
-  { key: "create_pix_charge", label: "PIX copia e cola", hint: "Asaas" },
   {
     key: "start_conversation",
     label: "Iniciar conversa (pacote)",
@@ -133,7 +131,7 @@ export function PromptEditor({
     <div className="grid gap-4 xl:grid-cols-2">
       <div className="space-y-4">
         <Card className="space-y-3">
-          <h2 className="font-semibold">Knowledge (horários, preços, políticas)</h2>
+          <h2 className="font-semibold">Knowledge (horários e políticas)</h2>
           <p className="text-sm text-[var(--grokbott-text-secondary)]">
             Fatos oficiais — só via{" "}
             <code className="font-mono text-xs">lookup_knowledge</code>. Tom e roteiro: chat

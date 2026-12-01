@@ -1,6 +1,7 @@
 import type { ManifestV1, StageRuleManifest, ToolsPolicy } from "@/lib/types/manifest";
 import { toolsFromPolicy } from "@/lib/grok/tools";
 import { appUrl } from "@/lib/utils";
+import { paymentInstructions } from "@/lib/payments/instructions";
 
 export type RuntimeSystemInput = {
   tools: ToolsPolicy;
@@ -22,6 +23,8 @@ export type RuntimeSystemInput = {
   };
   hasKnowledge: boolean;
   executeToolsBeforeReply: boolean;
+  payments?: ManifestV1["payments"];
+  manifestVersion?: number;
 };
 
 export function kanbanStagesAllowed(input: RuntimeSystemInput["kanban"]): string[] {
@@ -404,7 +407,10 @@ export function assembleGrokInstruction(
     manifest,
     buildRuntimeReadyPayloadForPrompt(manifest, opts),
   );
-  return compileFullGrokInstruction(systemText, ready);
+  return compileFullGrokInstruction(
+    [systemText, paymentInstructions(manifest.payments, manifest.manifest_version)].filter(Boolean).join("\n\n"),
+    ready,
+  );
 }
 
 /** O que o Grok (xAI) recebe como system no worker — um bloco só. */
@@ -448,9 +454,14 @@ export function buildGrokInstructionPreview(
   },
   redactSecrets: boolean,
 ): string {
-  const systemText = compileRuntimeSystem(input);
+  const systemText = [
+    compileRuntimeSystem(input), paymentInstructions(input.payments, input.manifestVersion ?? 0),
+  ].filter(Boolean).join("\n\n");
   const ready: RuntimeReadyPayload = {
-    functions: enabledToolNames(input.tools, input.asaas),
+    functions: [
+      ...enabledToolNames(input.tools, input.asaas),
+      ...(input.payments?.settlement && input.tools.send_reply ? ["send_payment_checkout", "payment_status"] : []),
+    ],
     manytalks: {
       base_url: ctx.base_url,
       account_id: ctx.account_id,

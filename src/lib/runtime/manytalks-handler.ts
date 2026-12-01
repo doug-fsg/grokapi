@@ -22,6 +22,8 @@ import {
   assigneeIdFromConversation,
   decideRelayByAssignee,
 } from "@/lib/runtime/relay-assignee-filter";
+import { isInActiveAudienceUnion } from "@/lib/recovery/campaign-store";
+import { decideAudienceRelay } from "@/lib/recovery/gate";
 
 type Payload = Record<string, unknown>;
 
@@ -177,18 +179,52 @@ async function relayMessageCreated(
     nested(conversation, "meta", "sender") ??
     {}) as Payload;
   const contactIdRaw = sender.id != null ? Number(sender.id) : NaN;
+  const contactId = Number.isFinite(contactIdRaw) ? contactIdRaw : null;
+  const audienceGate = await decideAudienceRelay(
+    manifest.grokbot.id,
+    conversationId,
+    contactId,
+  );
+  if (!audienceGate.allow) {
+    await writeActionLog({
+      grokbotId: manifest.grokbot.id,
+      conversationId,
+      kind: "skip:audience_allowlist",
+      payload: {
+        reason: audienceGate.reason,
+        contact_id: contactId,
+      },
+    });
+    return { skipped: true, reason: audienceGate.reason };
+  }
+
   const labelsFromBody = Array.isArray(conversation.labels)
     ? (conversation.labels as unknown[]).map(String)
     : [];
   const status = String(conversation.status ?? "open");
   if (!manifest.conversation_rules.statuses.includes(status)) {
-    return { skipped: true, reason: `status ${status}` };
+    const inUnion = await isInActiveAudienceUnion(
+      manifest.grokbot.id,
+      conversationId,
+      contactId,
+    );
+    if (!inUnion) {
+      return { skipped: true, reason: `status ${status}` };
+    }
   }
 
   const assign = await tryAutoAssignOnMessage(manifest, conversationId, conversation);
   const assigneeAfter =
     assign.assignee_id ?? assigneeIdFromConversation(conversation);
-  const relayDecision = decideRelayByAssignee(manifest.conversation_rules, assigneeAfter);
+  let relayDecision = decideRelayByAssignee(manifest.conversation_rules, assigneeAfter);
+  if (audienceGate.bypass_assignee) {
+    relayDecision = {
+      relay: true,
+      reason: "público ativo — ignora filtro de assignee",
+      assignee_id: assigneeAfter,
+      bucket: "assigned_to_me",
+    };
+  }
   if (!relayDecision.relay) {
     await writeActionLog({
       grokbotId: manifest.grokbot.id,
@@ -223,7 +259,7 @@ async function relayMessageCreated(
       account_id: manifest.manytalks.account_id,
       conversation_id: conversationId,
       inbox_id: inboxId,
-      contact_id: Number.isFinite(contactIdRaw) ? contactIdRaw : null,
+      contact_id: contactId,
       contact_name: sender.name != null ? String(sender.name) : null,
       status,
       message_id: messageId,

@@ -9,6 +9,7 @@ const PUBLIC = [
   "/api/hooks",
   "/api/library",
   "/api/d",
+  "/payments",
 ];
 
 function isPublic(pathname: string) {

@@ -7,9 +7,14 @@ import {
   masterEncryptionKey,
 } from "@/lib/env";
 import { getServiceProfile } from "@/lib/manytalks/service";
+import { MercadoPagoSettings } from "@/components/admin/mercado-pago-settings";
+import { getMarketplace } from "@/lib/payments/marketplace";
+import { CALLBACK_PATH } from "@/lib/payments/mercado-pago";
+import { appUrl } from "@/lib/utils";
 
 export default async function SettingsPage() {
   const mt = manytalksEnvStatus();
+  const marketplace = await getMarketplace();
   let profile: Awaited<ReturnType<typeof getServiceProfile>> | null = null;
   let profileError: string | null = null;
   if (manytalksServiceToken()) {
@@ -24,7 +29,7 @@ export default async function SettingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Configurações gerais"
-        lede="O que o servidor leu do .env e integração ManyTalks."
+        lede="Integrações e preferências da plataforma."
       />
       <Card className="space-y-3">
         <h2 className="text-lg font-semibold">Aparência</h2>
@@ -41,6 +46,11 @@ export default async function SettingsPage() {
           />
         </ul>
       </Card>
+      <MercadoPagoSettings
+        connection={marketplace ? { clientId: marketplace.clientId, ownerId: marketplace.ownerId } : null}
+        callbackUrl={`${appUrl()}${CALLBACK_PATH}`}
+        webhookUrl={`${appUrl()}/api/hooks/mercado-pago/payment`}
+      />
       <Card className="space-y-3 text-sm">
         <h2 className="font-display text-lg font-semibold">ManyTalks</h2>
         <p>
@@ -94,7 +104,7 @@ export default async function SettingsPage() {
         <ol className="list-decimal space-y-1 pl-5 text-[var(--grokbott-text-secondary)]">
           <li>SERVICE_TOKEN no .env — uma vez.</li>
           <li>Novo ManyTalks Bot → wizard → publicar.</li>
-          <li>No bot: checklist “Ligar o bot” (ManyTalks + respostas; Asaas se cobrar).</li>
+          <li>No agente, configure Pagamentos se ele for cobrar e publique o catálogo.</li>
           <li>Editar base / regras → Publicar de novo (sem redeploy).</li>
         </ol>
       </Card>

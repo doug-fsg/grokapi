@@ -97,6 +97,7 @@ export type ManifestV1 = {
     split_note: string;
   };
   post_payment: PostPaymentConfig;
+  payments?: PublishedPayments;
   conversation_rules: ConversationRules;
   dashboard: { slug: string | null; has_password: boolean };
   checklist_ack: {
@@ -106,3 +107,5 @@ export type ManifestV1 = {
     asaas_webhook_ack?: boolean;
   };
 };
+import type { PublishedPayments } from "@/lib/payments/catalog";
+

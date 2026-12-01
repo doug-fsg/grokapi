@@ -13,7 +13,6 @@ import { appUrl } from "@/lib/utils";
 
 type Props = {
   grokbotId: string;
-  paymentsEnabled: boolean;
   busy?: boolean;
   onMsg: (msg: string) => void;
   onError: (msg: string) => void;
@@ -86,7 +85,6 @@ function StatusDot({ ok }: { ok: boolean }) {
 
 export function BotGoLiveChecklist({
   grokbotId,
-  paymentsEnabled,
   busy,
   onMsg,
   onError,
@@ -97,7 +95,7 @@ export function BotGoLiveChecklist({
   const [urlDraft, setUrlDraft] = useState("");
   const [keyDraft, setKeyDraft] = useState("");
   const [headerDraft, setHeaderDraft] = useState("Authorization");
-  const [working, setWorking] = useState<"webhook" | "relay" | "asaas" | null>(null);
+  const [working, setWorking] = useState<"webhook" | "relay" | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [autoTried, setAutoTried] = useState(false);
   const [showHeader, setShowHeader] = useState(false);
@@ -108,15 +106,13 @@ export function BotGoLiveChecklist({
 
   const origin = typeof window !== "undefined" ? window.location.origin : appUrl();
   const manytalksHook = `${origin}/api/hooks/manytalks`;
-  const asaasHook = `${origin}/api/hooks/asaas/${grokbotId}`;
 
   const relayConfigured = Boolean(outbound.url?.trim());
   const relayAuthorized = Boolean(outbound.url?.trim() && outbound.hasAuthValue);
   const relayOk = relayAuthorized;
   const responsesOk = responsesPathReady(relayConfigured, outbound.hasAuthValue);
   const manytalksOk = checklist.manytalks_webhook_ok;
-  const asaasOk = !paymentsEnabled || checklist.asaas_webhook_ack;
-  const ready = manytalksOk && published && responsesOk && asaasOk;
+  const ready = manytalksOk && published && responsesOk;
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/grokbots/${grokbotId}`);
@@ -177,9 +173,8 @@ export function BotGoLiveChecklist({
     if (!manytalksOk) missing.push("ManyTalks");
     if (!published) missing.push("publicar manifest");
     if (!responsesOk) missing.push("respostas");
-    if (!asaasOk) missing.push("Asaas");
     return missing.join(" · ");
-  }, [manytalksOk, published, responsesOk, asaasOk]);
+  }, [manytalksOk, published, responsesOk]);
 
   async function connectManytalks() {
     setWorking("webhook");
@@ -315,36 +310,6 @@ export function BotGoLiveChecklist({
     setUrlDraft(outbound.url ?? "");
     setKeyDraft("");
     setRelayEditing(false);
-  }
-
-  async function ackAsaas() {
-    setWorking("asaas");
-    onError("");
-    try {
-      const r = await fetch(`/api/admin/grokbots/${grokbotId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ checklistAck: { asaas_webhook_ack: true } }),
-      });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? "Falha");
-      setChecklist((cur) => ({ ...cur, asaas_webhook_ack: true }));
-      onMsg("Asaas marcado como configurado.");
-      onChanged?.();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Falha");
-    } finally {
-      setWorking(null);
-    }
-  }
-
-  async function copyAsaas() {
-    try {
-      await navigator.clipboard.writeText(asaasHook);
-      onMsg("URL Asaas copiada.");
-    } catch {
-      onError("Não foi possível copiar.");
-    }
   }
 
   return (
@@ -581,48 +546,6 @@ export function BotGoLiveChecklist({
           </div>
         </li>
 
-        {paymentsEnabled && (
-          <li className="flex gap-3">
-            <StatusDot ok={asaasOk} />
-            <div className="min-w-0 flex-1 space-y-2">
-              <div>
-                <p className="text-sm font-medium">4. Webhook Asaas</p>
-                <p className="text-xs text-[var(--grokbott-text-secondary)]">
-                  No painel Asaas, cadastre esta URL e marque aqui quando terminar.
-                </p>
-              </div>
-              <code className="block break-all rounded-md bg-[var(--grokbott-surface-1)] px-2 py-1.5 font-mono text-xs">
-                {asaasHook}
-              </code>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={busy || working !== null}
-                  onClick={() => void copyAsaas()}
-                >
-                  Copiar URL
-                </Button>
-                {!asaasOk && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={busy || working !== null}
-                    onClick={() => void ackAsaas()}
-                  >
-                    {working === "asaas" ? "…" : "Já configurei no Asaas"}
-                  </Button>
-                )}
-                {asaasOk && (
-                  <span className="self-center text-xs text-[var(--grokbott-success)]">
-                    Configurado
-                  </span>
-                )}
-              </div>
-            </div>
-          </li>
-        )}
       </ol>
     </Card>
   );

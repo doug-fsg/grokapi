@@ -61,7 +61,7 @@ export async function notifyManifestPublished(grokbotId: string) {
     grokbot: manifest
       ? { id: manifest.grokbot.id, name: manifest.grokbot.name, enabled: manifest.grokbot.enabled }
       : null,
-    hint: "Recarregue GET /api/library/v1/manifest com o runtime token.",
+    hint: "Recarregue GET /api/library/v1/manifest com o runtime token. Em pagamentos, siga o catálogo e o contrato em prompt.system_compiled.",
   });
 }
 
