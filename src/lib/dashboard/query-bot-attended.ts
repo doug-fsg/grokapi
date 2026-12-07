@@ -11,7 +11,7 @@ import type {
   DashboardConversationsResult,
 } from "@/lib/dashboard/query-conversations";
 
-const ENGAGED_EVENT_TYPES = ["message_handled", "message_forwarded"] as const;
+/** Mesma fonte do card Atendimentos (`message_handled`). */
 
 export async function queryBotAttendedConversations(
   ctx: Pick<
@@ -36,7 +36,7 @@ export async function queryBotAttendedConversations(
     .where(
       and(
         eq(domainEvents.grokbotId, ctx.grokbotId),
-        inArray(domainEvents.type, [...ENGAGED_EVENT_TYPES]),
+        eq(domainEvents.type, "message_handled"),
       ),
     );
 

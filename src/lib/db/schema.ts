@@ -142,6 +142,7 @@ export const conversationStates = sqliteTable(
     labelsJson: text("labels_json").notNull().default("[]"),
     inboxId: integer("inbox_id"),
     assigneeName: text("assignee_name"),
+    assigneeId: integer("assignee_id"),
     botPaused: integer("bot_paused", { mode: "boolean" }).notNull().default(false),
     pauseReason: text("pause_reason"),
     lastMessageId: text("last_message_id"),

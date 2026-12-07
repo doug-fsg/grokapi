@@ -195,7 +195,7 @@ export function DashboardView({
                   <h2 className="font-display text-lg font-semibold">Contatos</h2>
                 </div>
                 <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-                  Quantos contatos o asistente IA já atendeu.
+                  As mesmas conversas do card Atendimentos, com link para o ManyTalks.
                 </p>
               </div>
               <Button asChild variant="outline" size="sm">

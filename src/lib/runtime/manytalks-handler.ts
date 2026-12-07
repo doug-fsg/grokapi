@@ -327,6 +327,7 @@ async function relayMessageCreated(
     labels: labelsFromBody,
     inboxId,
     assigneeName: pickAssigneeName(conversation),
+    assigneeId: assigneeAfter,
   });
   await db
     .update(grokbots)

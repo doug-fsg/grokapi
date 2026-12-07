@@ -229,8 +229,7 @@ export function DashboardContactsPage({ slug, botName }: { slug: string; botName
             ) : null}
           </div>
           <p className="mt-3 text-xs text-[var(--grokbott-text-tertiary)]">
-            Só conversas em que este assistente atuou (mensagem encaminhada ao Grok ou resposta da IA).
-            Estágio e etiquetas vêm do último atendimento.{" "}
+            Mesma base do card Atendimentos: mensagens que a IA tratou.{" "}
             {data?.fetchedAt ? `Atualizado: ${formatWhen(data.fetchedAt)}.` : null}
           </p>
           {data?.note ? (

@@ -18,6 +18,7 @@ import {
 } from "@/lib/manytalks/send-errors";
 import { emitDomainEvent } from "@/lib/runtime/domain-events";
 import { rememberConversationContact } from "@/lib/runtime/remember-contact";
+import { defaultManytalksAssigneeId } from "@/lib/manytalks/default-assignee";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { nowIso } from "@/lib/utils";
 import { paymentStatus, sendPaymentCheckout } from "@/lib/payments/checkout";
@@ -73,6 +74,7 @@ export async function executeTool(
       grokbotId: manifest.grokbot.id,
       conversationId: String(ctx.conversationId),
       contactId: ctx.contactId ?? null,
+      assigneeId: defaultManytalksAssigneeId(),
     });
     return { ok: true };
   }

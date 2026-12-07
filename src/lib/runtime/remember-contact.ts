@@ -11,6 +11,7 @@ export type ConversationSnapshot = {
   labels?: string[];
   inboxId?: number | null;
   assigneeName?: string | null;
+  assigneeId?: number | null;
 };
 
 /** Atualiza snapshot da conversa (dashboard = só quem o assistente atendeu). */
@@ -46,6 +47,7 @@ export async function rememberConversationContact(
     ...(labels ? { labelsJson: JSON.stringify(labels) } : {}),
     ...(input.inboxId != null ? { inboxId: input.inboxId } : {}),
     ...(input.assigneeName ? { assigneeName: input.assigneeName } : {}),
+    ...(input.assigneeId != null ? { assigneeId: input.assigneeId } : {}),
   };
   if (existing) {
     await db
@@ -69,6 +71,7 @@ export async function rememberConversationContact(
     labelsJson: JSON.stringify(labels ?? []),
     inboxId: input.inboxId ?? null,
     assigneeName: input.assigneeName ?? null,
+    assigneeId: input.assigneeId ?? null,
     botPaused: false,
     updatedAt: at,
   });
