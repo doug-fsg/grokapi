@@ -26,8 +26,7 @@ export function DashboardGate({ slug }: { slug: string }) {
             O progresso da sua IA, em um só lugar.
           </h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-[var(--grokbott-text-secondary)]">
-            Atendimentos, cobranças e o que já entrou no caixa — sem planilha e sem pedir relatório
-            ao time.
+          Mais controle sobre a operação, mais clareza para tomar decisões.
           </p>
         </div>
 
@@ -53,7 +52,7 @@ export function DashboardGate({ slug }: { slug: string }) {
           <div>
             <h2 className="font-display text-xl font-semibold tracking-tight">Entrar no painel</h2>
             <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-              Use a senha que o operador compartilhou com você.
+              Use a senha sua senha de acesso ao painel.
             </p>
           </div>
           <div className="space-y-1.5">

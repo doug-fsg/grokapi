@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
-  CreditCard,
   MessageSquare,
   Sparkles,
   Users,
@@ -19,6 +18,10 @@ type Kpis = {
   messagesForwarded?: number;
   kanbanMoves?: number;
   chargesCreated: number;
+  interested?: number;
+  coldApproaches?: number;
+  provoked?: number;
+  approaches?: { day: string; frios: number; provocados: number }[];
   paidCount: number;
   paidAmount: number;
   ticketMedio: number;
@@ -43,7 +46,17 @@ export function DashboardView({
       ? Math.round((kpis.paidCount / kpis.messagesHandled) * 100)
       : 0;
   const kanban = kpis.kanbanMoves ?? 0;
-  const maxFunnel = Math.max(kpis.messagesHandled, kanban, kpis.chargesCreated, kpis.paidCount, 1);
+  const interested = kpis.interested ?? 0;
+  const cold = kpis.coldApproaches ?? 0;
+  const provoked = kpis.provoked ?? 0;
+  const maxFunnel = Math.max(
+    kpis.messagesHandled,
+    interested,
+    cold,
+    provoked,
+    kpis.paidCount,
+    1,
+  );
 
   return (
     <div className="dash-shell min-h-screen">
@@ -66,7 +79,7 @@ export function DashboardView({
               {name}
             </h1>
             <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--grokbott-text-secondary)]">
-              Resultados do assistente: atendimentos, cobranças e o que já entrou no caixa.
+              Resultados do assistente: atendimentos, interesse e o que já entrou no caixa.
             </p>
           </div>
           <div className="dash-hero-card relative overflow-hidden rounded-2xl border border-border p-6 sm:p-8">
@@ -98,10 +111,10 @@ export function DashboardView({
             hint="Mensagens tratadas pela IA"
           />
           <Metric
-            icon={CreditCard}
-            label="Cobranças"
-            value={kpis.chargesCreated}
-            hint="Links e PIX gerados"
+            icon={Sparkles}
+            label="Interessados"
+            value={interested}
+            hint="Pessoas com quem a conversa avançou"
           />
           <Metric
             icon={Wallet}
@@ -119,24 +132,15 @@ export function DashboardView({
               <h2 className="font-display text-lg font-semibold">Funil da IA</h2>
             </div>
             <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-              Do primeiro contato ao pagamento confirmado.
+              Da abordagem até o pagamento. Leads da lista de Públicos são frios; quem chamou é provocado.
             </p>
             <div className="mt-6 space-y-5">
-              <FunnelRow
-                label="Atendeu"
-                value={kpis.messagesHandled}
-                max={maxFunnel}
-                tone="muted"
-              />
-              {kanban > 0 && (
+              <FunnelRow label="Leads frios" value={cold} max={maxFunnel} tone="muted" />
+              <FunnelRow label="Provocados" value={provoked} max={maxFunnel} tone="mid" />
+              <FunnelRow label="Interessados" value={interested} max={maxFunnel} tone="mid" />
+              {kanban > 0 ? (
                 <FunnelRow label="Funil (kanban)" value={kanban} max={maxFunnel} tone="mid" />
-              )}
-              <FunnelRow
-                label="Cobrou"
-                value={kpis.chargesCreated}
-                max={maxFunnel}
-                tone="mid"
-              />
+              ) : null}
               <FunnelRow
                 label="Recebeu"
                 value={kpis.paidCount}
@@ -151,20 +155,18 @@ export function DashboardView({
             <p className="mt-4 text-sm leading-7 text-[var(--grokbott-text-secondary)]">
               {kpis.messagesHandled === 0 && kpis.paidCount === 0 ? (
                 <>
-                  O painel já está pronto. Assim que a IA atender e gerar cobranças, os números
-                  sobem aqui em tempo quase real.
+                  O painel já está pronto. Assim que a IA atender, os números sobem aqui.
                 </>
               ) : (
                 <>
-                  A IA atendeu{" "}
+                  A IA tratou{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">
                     {kpis.messagesHandled}
                   </strong>{" "}
-                  conversas, gerou{" "}
-                  <strong className="text-[var(--grokbott-text-primary)]">
-                    {kpis.chargesCreated}
-                  </strong>{" "}
-                  cobranças e confirmou{" "}
+                  mensagens, avançou com{" "}
+                  <strong className="text-[var(--grokbott-text-primary)]">{interested}</strong>{" "}
+                  interessados ({cold} frios da lista de Públicos, {provoked} provocados) e
+                  confirmou{" "}
                   <strong className="text-[var(--grokbott-accent-sunset)]">{kpis.paidCount}</strong>{" "}
                   pagamentos —{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">
@@ -185,6 +187,8 @@ export function DashboardView({
             </div>
           </div>
         </section>
+
+        <ApproachChart points={kpis.approaches ?? []} />
 
         <section className="mt-6 grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
@@ -251,6 +255,56 @@ export function DashboardView({
         </footer>
       </div>
     </div>
+  );
+}
+
+function ApproachChart({
+  points,
+}: {
+  points: { day: string; frios: number; provocados: number }[];
+}) {
+  const max = Math.max(1, ...points.map((p) => p.frios + p.provocados));
+  return (
+    <section className="mt-6 rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
+      <h2 className="font-display text-lg font-semibold">Abordagens · 14 dias</h2>
+      <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
+        Frios são a 1ª mensagem da lista de Públicos. Provocados são respostas da IA a quem chamou.
+      </p>
+      <div className="mt-3 flex gap-4 text-xs text-[var(--grokbott-text-secondary)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[var(--grokbott-surface-3)]" />
+          Frios
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full bg-[var(--grokbott-accent-sunset)]" />
+          Provocados
+        </span>
+      </div>
+      <div className="mt-4 flex h-36 items-end gap-1">
+        {points.map((p) => {
+          const coldH = Math.round((p.frios / max) * 100);
+          const hotH = Math.round((p.provocados / max) * 100);
+          const label = p.day.slice(8);
+          return (
+            <div key={p.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+              <div className="flex h-28 w-full items-end justify-center gap-0.5">
+                <div
+                  className="w-1/2 rounded-t bg-[var(--grokbott-surface-3)]"
+                  style={{ height: `${Math.max(p.frios ? 8 : 0, coldH)}%` }}
+                  title={`${p.frios} frios`}
+                />
+                <div
+                  className="w-1/2 rounded-t bg-[var(--grokbott-accent-sunset)]"
+                  style={{ height: `${Math.max(p.provocados ? 8 : 0, hotH)}%` }}
+                  title={`${p.provocados} provocados`}
+                />
+              </div>
+              <span className="text-[10px] text-[var(--grokbott-text-tertiary)]">{label}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

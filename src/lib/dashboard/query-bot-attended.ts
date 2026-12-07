@@ -76,10 +76,6 @@ export async function queryBotAttendedConversations(
       ),
     );
 
-  if (client) {
-    await refreshHandledSnapshots(ctx.grokbotId, client, ids.slice(0, 40), states);
-  }
-
   const stateByConv = new Map(states.map((s) => [s.conversationId, s]));
 
   let rows: DashboardConversationRow[] = ids.map((conversationId) => {
@@ -131,7 +127,10 @@ export async function queryBotAttendedConversations(
 
   const total = rows.length;
   const start = (page - 1) * pageSize;
-  const slice = rows.slice(start, start + pageSize);
+  let slice = rows.slice(start, start + pageSize);
+  if (client && slice.length) {
+    slice = await refreshPageSnapshots(ctx.grokbotId, client, slice);
+  }
 
   const payMap = await latestPaymentSummaryByConversation(
     ctx.grokbotId,
@@ -152,47 +151,66 @@ export async function queryBotAttendedConversations(
   };
 }
 
-async function refreshHandledSnapshots(
+function unwrapConversation(raw: Record<string, unknown>): Record<string, unknown> {
+  const payload = raw.payload ?? raw.data;
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+    return payload as Record<string, unknown>;
+  }
+  return raw;
+}
+
+function contactNameFromConv(conv: Record<string, unknown>, displayId: string): string | null {
+  const meta = (conv.meta ?? {}) as Record<string, unknown>;
+  const sender = (meta.sender ?? {}) as Record<string, unknown>;
+  const contact = (conv.contact ?? meta.contact ?? {}) as Record<string, unknown>;
+  const name = String(sender.name ?? contact.name ?? "").trim();
+  if (!name || name === `conv-${displayId}`) return pickStoredName(conv);
+  return name.slice(0, 80);
+}
+
+function pickStoredName(conv: Record<string, unknown>): string | null {
+  const fallback = pickContactName(conv, "");
+  if (!fallback || fallback.startsWith("conv-")) return null;
+  return fallback;
+}
+
+async function refreshPageSnapshots(
   grokbotId: string,
   client: ReturnType<typeof createManytalksClient>,
-  ids: string[],
-  states: {
-    conversationId: string;
-    contactName: string | null;
-    convStatus: string | null;
-    kanbanStage: string | null;
-    labelsJson: string;
-  }[],
-) {
+  rows: DashboardConversationRow[],
+): Promise<DashboardConversationRow[]> {
   const chunk = 5;
-  for (let i = 0; i < ids.length; i += chunk) {
+  const next = [...rows];
+  for (let i = 0; i < next.length; i += chunk) {
     await Promise.all(
-      ids.slice(i, i + chunk).map(async (conversationId) => {
+      next.slice(i, i + chunk).map(async (row, offset) => {
         try {
-          const conv = await client.getConversation(conversationId);
-          const contactName = pickContactName(conv, conversationId);
+          const raw = await client.getConversation(row.conversationId);
+          const conv = unwrapConversation(raw);
+          const contactName = contactNameFromConv(conv, row.conversationId);
           const convStatus = convStatusOf(conv);
           const kanbanStage = pickKanbanStage(conv);
           const labels = conversationLabels(conv);
-          const row = states.find((s) => s.conversationId === conversationId);
-          if (row) {
-            row.contactName = contactName;
-            row.convStatus = convStatus;
-            row.kanbanStage = kanbanStage;
-            row.labelsJson = JSON.stringify(labels);
-          }
+          next[i + offset] = {
+            ...row,
+            contactName: contactName || row.contactName,
+            convStatus: convStatus || row.convStatus,
+            negotiationStage: kanbanStage ?? row.negotiationStage,
+            labels: labels.length ? labels : row.labels,
+          };
           await rememberConversationContact({
             grokbotId,
-            conversationId,
+            conversationId: row.conversationId,
             contactName,
             convStatus,
             kanbanStage: kanbanStage ?? undefined,
             labels,
           });
         } catch {
-          /* mantém o último status gravado */
+          /* linha segue com o que já estava salvo */
         }
       }),
     );
   }
+  return next;
 }
