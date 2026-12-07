@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { appUrl } from "@/lib/utils";
 import { KanbanStep } from "@/components/wizard/kanban-step";
 import { KnowledgeBase } from "@/components/admin/knowledge-base";
 

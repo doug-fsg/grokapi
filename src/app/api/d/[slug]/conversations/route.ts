@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loadDashboardBot } from "@/lib/dashboard/context";
+import { loadDashboardBot, loadDashboardManytalks } from "@/lib/dashboard/context";
 import { queryBotAttendedConversations } from "@/lib/dashboard/query-bot-attended";
 import { rateLimitFixed } from "@/lib/rate-limit";
 
@@ -46,14 +46,13 @@ export async function GET(
       ? Number(inboxRaw)
       : null;
 
-  const data = await queryBotAttendedConversations(loaded, {
-    page,
-    pageSize,
-    q,
-    status,
-    stage,
-    inboxId,
-  });
+  const withToken = await loadDashboardManytalks(slug);
+  const client = typeof withToken === "object" ? withToken.client : null;
+  const data = await queryBotAttendedConversations(
+    loaded,
+    { page, pageSize, q, status, stage, inboxId },
+    client,
+  );
 
   return NextResponse.json({
     ...data,

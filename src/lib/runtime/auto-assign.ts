@@ -4,15 +4,6 @@ import type { ManifestV1 } from "@/lib/types/manifest";
 
 type Payload = Record<string, unknown>;
 
-function nested(obj: Payload, ...keys: string[]) {
-  let cur: unknown = obj;
-  for (const k of keys) {
-    if (!cur || typeof cur !== "object") return undefined;
-    cur = (cur as Payload)[k];
-  }
-  return cur;
-}
-
 function currentAssigneeId(conversation: Payload): number | null {
   const meta = conversation.meta as Payload | undefined;
   const assignee = (meta?.assignee ?? conversation.assignee) as Payload | undefined;

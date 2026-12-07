@@ -1,5 +1,4 @@
 import { BRAND } from "@/lib/brand";
-import type { PatternDraft } from "@/lib/patterns/analyze";
 import type { PlaybookReportExport } from "@/lib/patterns/report-export";
 
 const C = {

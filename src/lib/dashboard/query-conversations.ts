@@ -187,11 +187,6 @@ export async function queryDashboardConversations(
   const pageSize = Math.min(50, Math.max(10, input.pageSize));
   const q = input.q.trim();
   const stage = input.stage.trim();
-  const mapCtx = {
-    manytalksBase: ctx.manytalksBase,
-    accountId: ctx.accountId,
-    kanbanStages: ctx.kanbanStages,
-  };
 
   if (q.length >= 2) {
     const result = await searchDashboardConversations(ctx, q, stage, input.status, input.inboxId);

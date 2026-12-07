@@ -85,7 +85,8 @@ export function LabelsConfigCard({ grokbotId, labels, onChange }: Props) {
       });
       return;
     }
-    const { [title]: _, ...meanings } = labels.meanings;
+    const meanings = { ...labels.meanings };
+    delete meanings[title];
     onChange({
       allowed_titles: labels.allowed_titles.filter((x) => x !== title),
       meanings,

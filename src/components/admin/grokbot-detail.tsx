@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,7 @@ export function GrokbotDetail({ id }: { id: string }) {
   const [kanbanOpen, setKanbanOpen] = useState(false);
   const [paymentsOpen, setPaymentsOpen] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     const r = await fetch(`/api/admin/grokbots/${id}`);
     const j = await r.json();
     if (!r.ok) throw new Error(j.error ?? "Falha ao carregar");
@@ -142,11 +142,11 @@ export function GrokbotDetail({ id }: { id: string }) {
         enabled_inbox_ids: (preview.manytalks.enabled_inbox_ids as number[]) ?? [],
       });
     }
-  };
+  }, [id]);
 
   useEffect(() => {
     void load().catch((err) => setError(err instanceof Error ? err.message : "Erro"));
-  }, [id]);
+  }, [load]);
 
   async function persistDraft() {
     const saved = await fetch(`/api/admin/grokbots/${id}`, {
@@ -174,7 +174,8 @@ export function GrokbotDetail({ id }: { id: string }) {
               objetivo_stage_id: null,
             },
         conversationRules: (() => {
-          const { default_assignee_id: _drop, ...rest } = conversationRules;
+          const { default_assignee_id: _unused, ...rest } = conversationRules;
+          void _unused;
           return rest;
         })(),
       }),

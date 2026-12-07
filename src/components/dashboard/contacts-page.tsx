@@ -250,7 +250,6 @@ export function DashboardContactsPage({ slug, botName }: { slug: string; botName
                   <th className="w-36 px-4 py-3">Estágio</th>
                   <th className="w-28 px-4 py-3">Etiquetas</th>
                   <th className="w-32 px-4 py-3">Pagamento</th>
-                  <th className="w-32 px-4 py-3">Atendente</th>
                   <th className="w-36 px-4 py-3">Última atividade</th>
                   <th className="w-28 px-4 py-3">ManyTalks</th>
                 </tr>
@@ -258,7 +257,7 @@ export function DashboardContactsPage({ slug, botName }: { slug: string; botName
               <tbody>
                 {loading && !(data?.rows?.length) ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-12 text-center text-[var(--grokbott-text-secondary)]">
+                    <td colSpan={7} className="px-4 py-12 text-center text-[var(--grokbott-text-secondary)]">
                       <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" />
                       <span className="text-sm">Carregando contatos…</span>
                     </td>
@@ -289,9 +288,6 @@ export function DashboardContactsPage({ slug, botName }: { slug: string; botName
                         : "—"}
                     </td>
                     <td className="px-4 py-3 text-xs">{row.paymentSummary ?? "—"}</td>
-                    <td className="px-4 py-3 text-xs text-[var(--grokbott-text-secondary)]">
-                      {row.assignee}
-                    </td>
                     <td className="px-4 py-3 text-xs tabular-nums text-[var(--grokbott-text-secondary)]">
                       {formatWhen(row.lastActivityAt)}
                     </td>
@@ -311,7 +307,7 @@ export function DashboardContactsPage({ slug, botName }: { slug: string; botName
                 {!loading && data && !data.rows.length ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={7}
                       className="px-4 py-12 text-center text-sm text-[var(--grokbott-text-secondary)]"
                     >
                       Nenhuma conversa com esses filtros.
@@ -380,6 +376,9 @@ function FilterSelect({
 }
 
 function StatusPill({ status }: { status: string }) {
+  if (!status) {
+    return <span className="text-xs text-[var(--grokbott-text-tertiary)]">—</span>;
+  }
   const label = convStatusLabel(status);
   const v = status.toLowerCase();
   const tone =

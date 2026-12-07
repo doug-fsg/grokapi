@@ -2,10 +2,13 @@ import type { ConversationRules } from "@/lib/types/manifest";
 
 /** Runtime nesta instância: só relay (Grok externo). In-process xAI desligado. */
 export function shouldRunInProcess(
-  _outboundConfigured: boolean,
-  _rules: ConversationRules,
-  _xaiAvailable = false,
+  outboundConfigured: boolean,
+  rules: ConversationRules,
+  xaiAvailable = false,
 ): boolean {
+  void outboundConfigured;
+  void rules;
+  void xaiAvailable;
   return false;
 }
 

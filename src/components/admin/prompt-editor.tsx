@@ -77,34 +77,39 @@ export function PromptEditor({
   const [copyMsg, setCopyMsg] = useState("");
   const [copyBusy, setCopyBusy] = useState(false);
 
-  const draft: RuntimeSystemInput = {
-    ...runtimeDraft,
+  const instruction = useMemo(() => {
+    const draft: RuntimeSystemInput = {
+      ...runtimeDraft,
+      tools,
+      hasKnowledge: parseKnowledge(knowledge).length > 0,
+      kanban: {
+        ...runtimeDraft.kanban,
+        pipeline_id: pipelineId === "" ? null : pipelineId,
+        stages_allowed: kanbanStages,
+        pause_bot_stages: pauseBotStages,
+        stage_rules: [],
+      },
+    };
+    return buildGrokInstructionPreview(
+      draft,
+      {
+        base_url: manytalks.base_url,
+        account_id: manytalks.account_id,
+        enabled_inbox_ids: manytalks.enabled_inbox_ids,
+        manytalks_token: "",
+        asaas_key: "",
+      },
+      true,
+    );
+  }, [
+    runtimeDraft,
     tools,
-    hasKnowledge: parseKnowledge(knowledge).length > 0,
-    kanban: {
-      ...runtimeDraft.kanban,
-      pipeline_id: pipelineId === "" ? null : pipelineId,
-      stages_allowed: kanbanStages,
-      pause_bot_stages: pauseBotStages,
-      stage_rules: [],
-    },
-  };
-
-  const instruction = useMemo(
-    () =>
-      buildGrokInstructionPreview(
-        draft,
-        {
-          base_url: manytalks.base_url,
-          account_id: manytalks.account_id,
-          enabled_inbox_ids: manytalks.enabled_inbox_ids,
-          manytalks_token: "",
-          asaas_key: "",
-        },
-        true,
-      ),
-    [draft, manytalks],
-  );
+    knowledge,
+    pipelineId,
+    kanbanStages,
+    pauseBotStages,
+    manytalks,
+  ]);
 
   async function copyForGrok() {
     setCopyMsg("");

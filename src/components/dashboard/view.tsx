@@ -353,13 +353,3 @@ function CountUp({
   return <>{Math.round(n).toLocaleString("pt-BR")}</>;
 }
 
-function formatWhen(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}

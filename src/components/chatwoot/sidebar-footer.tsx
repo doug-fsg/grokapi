@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { LogOut, Settings } from "lucide-react";
-import Link from "next/link";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { SidebarNavItem } from "@/components/chatwoot/nav";
 

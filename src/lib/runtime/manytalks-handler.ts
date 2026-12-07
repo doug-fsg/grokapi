@@ -18,7 +18,6 @@ import {
 import { nowIso } from "@/lib/utils";
 import { rememberConversationContact } from "@/lib/runtime/remember-contact";
 import { pickAssigneeName, pickKanbanStage } from "@/lib/patterns/listing";
-import { conversationLabels } from "@/lib/recovery/conv-meta";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { tryAutoAssignOnMessage } from "@/lib/runtime/auto-assign";
 import {

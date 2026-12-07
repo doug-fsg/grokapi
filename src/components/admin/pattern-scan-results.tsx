@@ -111,7 +111,7 @@ export function PatternScanResults({
   const [sendConfirmOpen, setSendConfirmOpen] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
 
-  const facts = sampled?.factsCompact ?? [];
+  const facts = useMemo(() => sampled?.factsCompact ?? [], [sampled?.factsCompact]);
   const agents = useMemo(() => uniqueAgentsFromFacts(facts), [facts]);
 
   const applyViewFilter = (items: PatternWeightedItem[]) =>
