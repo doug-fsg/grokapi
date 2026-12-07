@@ -239,15 +239,31 @@ async function relayMessageCreated(
     return { skipped: true, reason: relayDecision.reason };
   }
 
-  try {
-    await db.insert(processedMessages).values({
+  const [claimed] = await db
+    .insert(processedMessages)
+    .values({
       id: crypto.randomUUID(),
       grokbotId: manifest.grokbot.id,
       messageId,
       conversationId,
       processedAt: nowIso(),
+    })
+    .onConflictDoNothing()
+    .returning({ id: processedMessages.id });
+
+  if (!claimed) {
+    await writeActionLog({
+      grokbotId: manifest.grokbot.id,
+      conversationId,
+      kind: "skip:idempotent",
+      payload: {
+        reason: "message_id já processado (replay ManyTalks ou job duplicado)",
+        message_id: messageId,
+        conversation_id: conversationId,
+        inbox_id: inboxId,
+        event: "message_created",
+      },
     });
-  } catch {
     return { skipped: true, reason: "idempotente" };
   }
 

@@ -107,6 +107,8 @@ export function LogsClient() {
             <option value="grok_turn">Turno Grok</option>
             <option value="grok_reply_text">Texto final</option>
             <option value="asaas_payment_confirmed">Asaas pago</option>
+            <option value="forward:outbound">Relay → Grok</option>
+            <option value="skip:idempotent">Relay ignorado (idempotente)</option>
           </select>
         </div>
         <div className="space-y-1 md:col-span-2">

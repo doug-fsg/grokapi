@@ -135,6 +135,7 @@ export async function forwardToOutboundWebhook(input: {
     "manytalks" in input.envelope && input.envelope.manytalks
       ? (input.envelope.manytalks as OutboundEnvelope["manytalks"])
       : null;
+  const logConversationId = relayLogConversationId(input.envelope, manytalks);
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12_000);
@@ -149,16 +150,13 @@ export async function forwardToOutboundWebhook(input: {
     const errText = ok ? undefined : `HTTP ${res.status}`;
     await writeActionLog({
       grokbotId: input.grokbotId,
-      conversationId: manytalks?.conversation_id ?? null,
+      conversationId: logConversationId,
       kind: ok ? "forward:outbound" : "forward_error:outbound",
-      payload: {
+      payload: relayForwardLogPayload(input.envelope, manytalks, {
         status: res.status,
         url_host: safeHost(input.url),
         auth_header: authHeader,
-        event: input.envelope.event,
-        message_id: manytalks?.message_id,
-        inbox_id: manytalks?.inbox_id,
-      },
+      }),
     });
     return { ok, status: res.status, error: errText };
   } catch (err) {
@@ -171,19 +169,42 @@ export async function forwardToOutboundWebhook(input: {
           : message.slice(0, 160);
     await writeActionLog({
       grokbotId: input.grokbotId,
-      conversationId: manytalks?.conversation_id ?? null,
+      conversationId: logConversationId,
       kind: "forward_error:outbound",
-      payload: {
+      payload: relayForwardLogPayload(input.envelope, manytalks, {
         error: message,
         url_host: safeHost(input.url),
-        event: input.envelope.event,
         at: nowIso(),
-      },
+      }),
     });
     return { ok: false, status: 0, error: short };
   } finally {
     clearTimeout(timer);
   }
+}
+
+function relayLogConversationId(
+  envelope: OutboundEnvelope | OutboundPayload,
+  manytalks: OutboundEnvelope["manytalks"] | null,
+): string | null {
+  const fromManytalks = manytalks?.conversation_id?.trim();
+  if (fromManytalks) return fromManytalks;
+  const top = (envelope as OutboundPayload).conversation_id;
+  return typeof top === "string" && top.trim() ? top.trim() : null;
+}
+
+function relayForwardLogPayload(
+  envelope: OutboundEnvelope | OutboundPayload,
+  manytalks: OutboundEnvelope["manytalks"] | null,
+  extra: Record<string, unknown>,
+) {
+  return {
+    ...extra,
+    event: envelope.event,
+    conversation_id: relayLogConversationId(envelope, manytalks),
+    message_id: manytalks?.message_id ?? null,
+    inbox_id: manytalks?.inbox_id ?? null,
+  };
 }
 
 function safeHost(url: string) {
