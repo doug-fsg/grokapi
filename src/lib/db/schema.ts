@@ -307,3 +307,23 @@ export const recoveryCohortMembers = sqliteTable(
     index("recovery_cohort_bot_contact_idx").on(t.grokbotId, t.contactId, t.memberStatus),
   ],
 );
+
+/** Contatos extras que recebem webhook mesmo com público exclusivo (fora do marketing). */
+export const grokbotRelayAllowlist = sqliteTable(
+  "grokbot_relay_allowlist",
+  {
+    id: text("id").primaryKey(),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").notNull(),
+    contactId: integer("contact_id"),
+    label: text("label"),
+    note: text("note"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("grokbot_relay_allowlist_bot_conv_uniq").on(t.grokbotId, t.conversationId),
+    index("grokbot_relay_allowlist_bot_contact_idx").on(t.grokbotId, t.contactId),
+  ],
+);

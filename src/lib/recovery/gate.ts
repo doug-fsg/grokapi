@@ -3,6 +3,7 @@ import {
   hasExclusiveActiveAudience,
   isInActiveAudienceUnion,
 } from "@/lib/recovery/campaign-store";
+import { isInRelayAllowlist } from "@/lib/recovery/relay-allowlist";
 
 export type AudienceGateDecision = {
   allow: boolean;
@@ -37,6 +38,15 @@ export async function decideAudienceRelay(
   const exclusive = await hasExclusiveActiveAudience(grokbotId);
 
   if (exclusive && !inUnion) {
+    const inAllowlist = await isInRelayAllowlist(grokbotId, conversationId, contactId);
+    if (inAllowlist) {
+      return {
+        allow: true,
+        reason: "contato autorizado (allowlist — vale em qualquer conversa deste contato)",
+        in_union: false,
+        bypass_assignee: true,
+      };
+    }
     return {
       allow: false,
       reason: "fora dos públicos ativos (modo só este público)",

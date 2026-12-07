@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { RelayAllowlistModal } from "./relay-allowlist-modal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/admin/page-header";
@@ -32,6 +33,7 @@ export function PublicosIndex({ grokbotId }: { grokbotId: string }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
+  const [allowlistOpen, setAllowlistOpen] = useState(false);
 
   const load = useCallback(async () => {
     const r = await fetch(`/api/admin/grokbots/${grokbotId}/recovery-campaign`);
@@ -103,11 +105,25 @@ export function PublicosIndex({ grokbotId }: { grokbotId: string }) {
             <Button variant="outline" size="sm" asChild>
               <Link href="/grokbots">Voltar</Link>
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={working}
+              onClick={() => setAllowlistOpen(true)}
+            >
+              Webhook extra
+            </Button>
             <Button size="sm" disabled={working} onClick={() => void createAudience()}>
               Novo público
             </Button>
           </div>
         }
+      />
+
+      <RelayAllowlistModal
+        grokbotId={grokbotId}
+        open={allowlistOpen}
+        onOpenChange={setAllowlistOpen}
       />
 
       {error ? <p className="text-sm text-[var(--grokbott-danger)]">{error}</p> : null}

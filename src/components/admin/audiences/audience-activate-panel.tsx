@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -8,9 +9,11 @@ import { Label } from "@/components/ui/label";
 import { useAudienceCampaign } from "./audience-campaign-context";
 import { useAudiencePageActions } from "./audience-action-bar";
 import { AudienceOptionCard } from "./audience-ui";
+import { RelayAllowlistModal } from "./relay-allowlist-modal";
 
 export function AudienceActivatePanel() {
   const router = useRouter();
+  const [allowlistOpen, setAllowlistOpen] = useState(false);
   const {
     grokbotId,
     campaignId,
@@ -96,7 +99,7 @@ export function AudienceActivatePanel() {
           <AudienceOptionCard
             selected={relayMode === "exclusive"}
             title="Só quem está na lista"
-            hint="Fora da lista, o Grok não responde neste modo."
+            hint="Fora da lista, o Grok não responde — exceto contatos autorizados no webhook."
             onClick={() => setRelayMode("exclusive")}
           />
           <AudienceOptionCard
@@ -107,6 +110,25 @@ export function AudienceActivatePanel() {
           />
         </div>
       </Card>
+
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm font-medium">Webhook para contatos extras</p>
+          <p className="text-xs text-[var(--grokbott-text-secondary)]">
+            Operadores ou clientes avulsos — não fazem parte do público de remarketing, mas o Grok
+            precisa ouvir quando respondem.
+          </p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setAllowlistOpen(true)}>
+          Gerenciar autorizados
+        </Button>
+      </Card>
+
+      <RelayAllowlistModal
+        grokbotId={grokbotId}
+        open={allowlistOpen}
+        onOpenChange={setAllowlistOpen}
+      />
     </div>
   );
 }
