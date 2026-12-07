@@ -229,7 +229,7 @@ export function DashboardContactsPage({ slug, botName }: { slug: string; botName
             ) : null}
           </div>
           <p className="mt-3 text-xs text-[var(--grokbott-text-tertiary)]">
-            Mesma base do card Atendimentos: mensagens que a IA tratou.{" "}
+            Mesma base do card Conversas atendidas (uma linha por conversa).{" "}
             {data?.fetchedAt ? `Atualizado: ${formatWhen(data.fetchedAt)}.` : null}
           </p>
           {data?.note ? (

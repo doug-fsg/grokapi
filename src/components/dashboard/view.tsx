@@ -19,7 +19,8 @@ type Kpis = {
   kanbanMoves?: number;
   chargesCreated: number;
   interested?: number;
-  coldApproaches?: number;
+  coldFromPublicos?: number;
+  coldDispatches?: number;
   provoked?: number;
   approaches?: { day: string; frios: number; provocados: number }[];
   paidCount: number;
@@ -47,7 +48,7 @@ export function DashboardView({
       : 0;
   const kanban = kpis.kanbanMoves ?? 0;
   const interested = kpis.interested ?? 0;
-  const cold = kpis.coldApproaches ?? 0;
+  const cold = kpis.coldFromPublicos ?? 0;
   const provoked = kpis.provoked ?? 0;
   const maxFunnel = Math.max(
     kpis.messagesHandled,
@@ -106,15 +107,15 @@ export function DashboardView({
         <section className="mt-8 grid gap-3 sm:grid-cols-3">
           <Metric
             icon={MessageSquare}
-            label="Atendimentos"
+            label="Respostas da IA"
             value={kpis.messagesHandled}
-            hint="Mensagens tratadas pela IA"
+            hint="Quantas mensagens o assistente enviou (repete na mesma conversa)"
           />
           <Metric
             icon={Sparkles}
-            label="Interessados"
+            label="Conversas atendidas"
             value={interested}
-            hint="Pessoas com quem a conversa avançou"
+            hint={`${cold} da lista de Públicos · ${provoked} inbound`}
           />
           <Metric
             icon={Wallet}
@@ -132,12 +133,16 @@ export function DashboardView({
               <h2 className="font-display text-lg font-semibold">Funil da IA</h2>
             </div>
             <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-              Da abordagem até o pagamento. Leads da lista de Públicos são frios; quem chamou é provocado.
+              Origem das {interested} conversas atendidas (Públicos + inbound = total).
             </p>
             <div className="mt-6 space-y-5">
-              <FunnelRow label="Leads frios" value={cold} max={maxFunnel} tone="muted" />
-              <FunnelRow label="Provocados" value={provoked} max={maxFunnel} tone="mid" />
-              <FunnelRow label="Interessados" value={interested} max={maxFunnel} tone="mid" />
+              <FunnelRow
+                label="Públicos (lista fria)"
+                value={cold}
+                max={maxFunnel}
+                tone="muted"
+              />
+              <FunnelRow label="Inbound (chamou sozinho)" value={provoked} max={maxFunnel} tone="mid" />
               {kanban > 0 ? (
                 <FunnelRow label="Funil (kanban)" value={kanban} max={maxFunnel} tone="mid" />
               ) : null}
@@ -159,14 +164,17 @@ export function DashboardView({
                 </>
               ) : (
                 <>
-                  A IA tratou{" "}
+                  O assistente enviou{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">
                     {kpis.messagesHandled}
                   </strong>{" "}
-                  mensagens, avançou com{" "}
+                  respostas em{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">{interested}</strong>{" "}
-                  interessados ({cold} frios da lista de Públicos, {provoked} provocados) e
-                  confirmou{" "}
+                  conversas —{" "}
+                  <strong className="text-[var(--grokbott-text-primary)]">{cold}</strong> vindas
+                  da lista de Públicos e{" "}
+                  <strong className="text-[var(--grokbott-text-primary)]">{provoked}</strong> por
+                  inbound — e confirmou{" "}
                   <strong className="text-[var(--grokbott-accent-sunset)]">{kpis.paidCount}</strong>{" "}
                   pagamentos —{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">
@@ -199,7 +207,7 @@ export function DashboardView({
                   <h2 className="font-display text-lg font-semibold">Contatos</h2>
                 </div>
                 <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-                  As mesmas conversas do card Atendimentos, com link para o ManyTalks.
+                  As mesmas conversas do card Conversas atendidas, com link para o ManyTalks.
                 </p>
               </div>
               <Button asChild variant="outline" size="sm">
@@ -268,16 +276,16 @@ function ApproachChart({
     <section className="mt-6 rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
       <h2 className="font-display text-lg font-semibold">Abordagens · 14 dias</h2>
       <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-        Frios são a 1ª mensagem da lista de Públicos. Provocados são respostas da IA a quem chamou.
+        Barras por dia: Públicos (lista fria) vs inbound (fora da lista).
       </p>
       <div className="mt-3 flex gap-4 text-xs text-[var(--grokbott-text-secondary)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[var(--grokbott-surface-3)]" />
-          Frios
+          Públicos
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[var(--grokbott-accent-sunset)]" />
-          Provocados
+          Inbound
         </span>
       </div>
       <div className="mt-4 flex h-36 items-end gap-1">

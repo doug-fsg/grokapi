@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
+  actionLogs,
   dashboardDailyStats,
   domainEvents,
   paymentEvents,
@@ -33,7 +34,8 @@ export async function dashboardKpis(grokbotId: string) {
   return {
     messagesHandled: handled,
     interested: origin.interested,
-    coldApproaches: origin.coldApproaches,
+    coldFromPublicos: origin.coldFromPublicos,
+    coldDispatches: origin.coldDispatches,
     provoked: origin.provoked,
     approaches: origin.approaches,
     messagesForwarded: forwarded,
@@ -55,23 +57,34 @@ function dayKey(iso: string) {
   return d.toISOString().slice(0, 10);
 }
 
-/** Interessados = conversas em que a IA respondeu. Frios = Públicos com abordagem enviada. Provocados = resposta da IA fora dessa lista. */
+/**
+ * Interessados = conversas com resposta da IA.
+ * Frios (Públicos) = interessados que estão na lista de Públicos (Grok foi atrás / campanha).
+ * Provocados = interessados fora da lista.
+ */
 async function approachOrigin(
   grokbotId: string,
   events: { type: string; payloadJson: string; createdAt: string }[],
 ) {
-  const members = await getDb()
+  const db = getDb();
+  const members = await db
     .select({
       conversationId: recoveryCohortMembers.conversationId,
       proactiveStatus: recoveryCohortMembers.proactiveStatus,
       proactiveAt: recoveryCohortMembers.proactiveAt,
     })
     .from(recoveryCohortMembers)
-    .where(eq(recoveryCohortMembers.grokbotId, grokbotId));
+    .where(
+      and(
+        eq(recoveryCohortMembers.grokbotId, grokbotId),
+        eq(recoveryCohortMembers.memberStatus, "active"),
+      ),
+    );
 
   const publicIds = new Set(members.map((m) => m.conversationId));
   const handledIds = new Set<string>();
   const provokedByDay = new Map<string, number>();
+  const coldByDay = new Map<string, number>();
 
   for (const event of events) {
     if (event.type !== "message_handled") continue;
@@ -79,18 +92,32 @@ async function approachOrigin(
     const id = String(payload.conversationId ?? "").trim();
     if (!id) continue;
     handledIds.add(id);
-    if (publicIds.has(id)) continue;
     const day = dayKey(event.createdAt);
     if (!day) continue;
-    provokedByDay.set(day, (provokedByDay.get(day) ?? 0) + 1);
+    if (publicIds.has(id)) {
+      coldByDay.set(day, (coldByDay.get(day) ?? 0) + 1);
+    } else {
+      provokedByDay.set(day, (provokedByDay.get(day) ?? 0) + 1);
+    }
   }
 
-  const coldByDay = new Map<string, number>();
-  let coldApproaches = 0;
+  let coldDispatches = 0;
   for (const member of members) {
     if (member.proactiveStatus !== "sent" || !member.proactiveAt) continue;
-    coldApproaches += 1;
+    coldDispatches += 1;
     const day = dayKey(member.proactiveAt);
+    if (!day) continue;
+    coldByDay.set(day, (coldByDay.get(day) ?? 0) + 1);
+  }
+
+  const outreachLogs = await db
+    .select({ createdAt: actionLogs.createdAt })
+    .from(actionLogs)
+    .where(
+      and(eq(actionLogs.grokbotId, grokbotId), eq(actionLogs.kind, "recovery_outreach_sent")),
+    );
+  for (const log of outreachLogs) {
+    const day = dayKey(log.createdAt);
     if (!day) continue;
     coldByDay.set(day, (coldByDay.get(day) ?? 0) + 1);
   }
@@ -104,14 +131,17 @@ async function approachOrigin(
     days.push(d.toISOString().slice(0, 10));
   }
 
+  let coldFromPublicos = 0;
   let provoked = 0;
   for (const id of handledIds) {
-    if (!publicIds.has(id)) provoked += 1;
+    if (publicIds.has(id)) coldFromPublicos += 1;
+    else provoked += 1;
   }
 
   return {
     interested: handledIds.size,
-    coldApproaches,
+    coldFromPublicos,
+    coldDispatches,
     provoked,
     approaches: days.map((day) => ({
       day,
