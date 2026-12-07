@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   CreditCard,
   MessageSquare,
   Sparkles,
+  Users,
   Wallet,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
@@ -19,14 +22,21 @@ type Kpis = {
   paidCount: number;
   paidAmount: number;
   ticketMedio: number;
-  recentEvents: { id: string; type: string; createdAt: string }[];
   payments: { id: string; status: string | null; amount: string | null }[];
 };
 
 const BRL = (n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export function DashboardView({ name, kpis }: { name: string; kpis: Kpis }) {
+export function DashboardView({
+  slug,
+  name,
+  kpis,
+}: {
+  slug: string;
+  name: string;
+  kpis: Kpis;
+}) {
   const month = new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const conversion =
     kpis.messagesHandled > 0
@@ -178,31 +188,20 @@ export function DashboardView({ name, kpis }: { name: string; kpis: Kpis }) {
 
         <section className="mt-6 grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
-            <h2 className="font-display text-lg font-semibold">Atividade recente</h2>
-            <ul className="mt-4 space-y-0">
-              {kpis.recentEvents.length ? (
-                kpis.recentEvents.slice(0, 8).map((e) => (
-                  <li
-                    key={e.id}
-                    className="flex items-start justify-between gap-3 border-t border-border py-3 first:border-t-0 first:pt-0"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{labelEvent(e.type)}</p>
-                      <p className="mt-0.5 font-mono text-xs text-[var(--grokbott-text-tertiary)]">
-                        {e.type}
-                      </p>
-                    </div>
-                    <time className="shrink-0 text-xs text-[var(--grokbott-text-secondary)]">
-                      {formatWhen(e.createdAt)}
-                    </time>
-                  </li>
-                ))
-              ) : (
-                <li className="py-8 text-sm text-[var(--grokbott-text-secondary)]">
-                  Ainda sem eventos. A primeira mensagem aparece aqui.
-                </li>
-              )}
-            </ul>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Users className="h-4 w-4 text-[var(--grokbott-accent-sunset)]" />
+                  <h2 className="font-display text-lg font-semibold">Contatos</h2>
+                </div>
+                <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
+                  Quem o assistente já atendeu — busca, estágio e link para o ManyTalks.
+                </p>
+              </div>
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/d/${slug}/contatos`}>Ver todos</Link>
+              </Button>
+            </div>
           </div>
 
           <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
@@ -352,15 +351,6 @@ function CountUp({
   }, [value]);
   if (format) return <>{format(n)}</>;
   return <>{Math.round(n).toLocaleString("pt-BR")}</>;
-}
-
-function labelEvent(type: string) {
-  if (type === "message_handled") return "Conversa atendida";
-  if (type.startsWith("asaas.")) return "Evento Asaas";
-  if (type.includes("payment")) return "Pagamento";
-  if (type.includes("label")) return "Etiqueta aplicada";
-  if (type.includes("kanban")) return "Movido no funil";
-  return "Atividade do bot";
 }
 
 function formatWhen(iso: string) {

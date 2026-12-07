@@ -17,6 +17,7 @@ import {
   parseManytalksSendError,
 } from "@/lib/manytalks/send-errors";
 import { emitDomainEvent } from "@/lib/runtime/domain-events";
+import { rememberConversationContact } from "@/lib/runtime/remember-contact";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { nowIso } from "@/lib/utils";
 import { paymentStatus, sendPaymentCheckout } from "@/lib/payments/checkout";
@@ -67,6 +68,11 @@ export async function executeTool(
     await emitDomainEvent(manifest.grokbot.id, "message_handled", {
       conversationId: String(ctx.conversationId),
       via: "send_reply",
+    });
+    await rememberConversationContact({
+      grokbotId: manifest.grokbot.id,
+      conversationId: String(ctx.conversationId),
+      contactId: ctx.contactId ?? null,
     });
     return { ok: true };
   }

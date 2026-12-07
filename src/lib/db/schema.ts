@@ -135,6 +135,13 @@ export const conversationStates = sqliteTable(
       .notNull()
       .references(() => grokbots.id, { onDelete: "cascade" }),
     conversationId: text("conversation_id").notNull(),
+    contactId: integer("contact_id"),
+    contactName: text("contact_name"),
+    convStatus: text("conv_status"),
+    kanbanStage: text("kanban_stage"),
+    labelsJson: text("labels_json").notNull().default("[]"),
+    inboxId: integer("inbox_id"),
+    assigneeName: text("assignee_name"),
     botPaused: integer("bot_paused", { mode: "boolean" }).notNull().default(false),
     pauseReason: text("pause_reason"),
     lastMessageId: text("last_message_id"),

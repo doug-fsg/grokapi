@@ -30,5 +30,7 @@ export default async function ClientDashboard({
     .where(eq(grokbots.id, dash.grokbotId))
     .limit(1);
   const kpis = await dashboardKpis(dash.grokbotId);
-  return <DashboardView name={bot?.name ?? "Conta"} kpis={kpis} />;
+  return (
+    <DashboardView slug={slug} name={bot?.name ?? "Conta"} kpis={kpis} />
+  );
 }

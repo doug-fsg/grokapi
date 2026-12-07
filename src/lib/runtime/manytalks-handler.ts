@@ -16,6 +16,9 @@ import {
   type OutboundEnvelope,
 } from "@/lib/runtime/outbound-forward";
 import { nowIso } from "@/lib/utils";
+import { rememberConversationContact } from "@/lib/runtime/remember-contact";
+import { pickAssigneeName, pickKanbanStage } from "@/lib/patterns/listing";
+import { conversationLabels } from "@/lib/recovery/conv-meta";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { tryAutoAssignOnMessage } from "@/lib/runtime/auto-assign";
 import {
@@ -95,8 +98,15 @@ async function handleKanbanPause(manifest: ManifestV1, body: Payload) {
       nested(body, "conversation", "id") ??
       "",
   );
-  if (stage && manifest.kanban.pause_bot_stages.includes(stage) && convId) {
-    await upsertPause(manifest.grokbot.id, convId, "kanban_webhook");
+  if (convId) {
+    if (stage && manifest.kanban.pause_bot_stages.includes(stage)) {
+      await upsertPause(manifest.grokbot.id, convId, "kanban_webhook");
+    }
+    await rememberConversationContact({
+      grokbotId: manifest.grokbot.id,
+      conversationId: convId,
+      kanbanStage: stage || undefined,
+    });
   }
   return { ok: true, event: "contact_kanban_stage_changed" };
 }
@@ -180,6 +190,7 @@ async function relayMessageCreated(
     {}) as Payload;
   const contactIdRaw = sender.id != null ? Number(sender.id) : NaN;
   const contactId = Number.isFinite(contactIdRaw) ? contactIdRaw : null;
+  const contactName = sender.name != null ? String(sender.name) : null;
   const audienceGate = await decideAudienceRelay(
     manifest.grokbot.id,
     conversationId,
@@ -305,6 +316,17 @@ async function relayMessageCreated(
       status: fwd.status,
     }),
     createdAt: nowIso(),
+  });
+  await rememberConversationContact({
+    grokbotId: manifest.grokbot.id,
+    conversationId,
+    contactId,
+    contactName,
+    convStatus: status,
+    kanbanStage: pickKanbanStage(conversation) ?? undefined,
+    labels: labelsFromBody,
+    inboxId,
+    assigneeName: pickAssigneeName(conversation),
   });
   await db
     .update(grokbots)
