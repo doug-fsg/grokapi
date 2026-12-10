@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS `action_logs_conversation_idx` ON `action_logs` (`grokbot_id`, `conversation_id`, `created_at`);

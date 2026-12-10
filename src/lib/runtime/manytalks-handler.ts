@@ -405,7 +405,18 @@ async function upsertPause(grokbotId: string, conversationId: string, reason: st
   await dropPendingBecausePaused(grokbotId, conversationId);
 }
 
-export async function recordBotError(grokbotId: string, error: string) {
+export async function recordBotError(
+  grokbotId: string,
+  error: string,
+  context?: { source?: string; conversationId?: string | null },
+) {
+  const { writeActionLog } = await import("@/lib/logs/write");
+  await writeActionLog({
+    grokbotId,
+    conversationId: context?.conversationId ?? null,
+    kind: "bot:error",
+    payload: { error, source: context?.source ?? "job" },
+  });
   await getDb()
     .update(grokbots)
     .set({ lastError: error, updatedAt: nowIso() })

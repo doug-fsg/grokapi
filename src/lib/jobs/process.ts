@@ -137,7 +137,7 @@ export async function processJob(job: {
       job.type !== "build_recovery_cohort" &&
       job.type !== "run_recovery_outreach"
     ) {
-      await recordBotError(String(payload.grokbotId), msg);
+      await recordBotError(String(payload.grokbotId), msg, { source: `job:${job.type}` });
     }
     await failJob(job.id, msg);
   }

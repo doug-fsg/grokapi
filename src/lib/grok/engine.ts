@@ -69,12 +69,6 @@ export async function runGrokTurn(input: {
         result = { error: err instanceof Error ? err.message : String(err) };
       }
       executed.push({ name: call.function.name, result });
-      await writeActionLog({
-        grokbotId: input.manifest.grokbot.id,
-        conversationId: input.conversationId,
-        kind: ok ? `tool:${call.function.name}` : `tool_error:${call.function.name}`,
-        payload: { args, result, ok },
-      });
       if (checkoutCall && ok) return { content: "", executed };
       messages.push({
         role: "tool",

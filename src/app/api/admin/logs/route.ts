@@ -1,8 +1,9 @@
-import { and, desc, eq, like } from "drizzle-orm";
+import { and, desc, eq, like, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { actionLogs, grokbots } from "@/lib/db/schema";
 import { adminGuard, fail } from "@/lib/admin/http";
+import { logRowSummary } from "@/lib/logs/summary";
 
 export async function GET(req: Request) {
   const { error } = await adminGuard();
@@ -10,6 +11,7 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const grokbotId = url.searchParams.get("grokbotId")?.trim() || "";
+  const conversationId = url.searchParams.get("conversationId")?.trim() || "";
   const kind = url.searchParams.get("kind")?.trim() || "";
   const q = url.searchParams.get("q")?.trim() || "";
   const limit = Math.min(Number(url.searchParams.get("limit") ?? 100) || 100, 300);
@@ -17,10 +19,19 @@ export async function GET(req: Request) {
   const db = getDb();
   const conditions = [];
   if (grokbotId) conditions.push(eq(actionLogs.grokbotId, grokbotId));
+  if (conversationId) conditions.push(eq(actionLogs.conversationId, conversationId));
   if (kind) {
     if (kind === "tools") conditions.push(like(actionLogs.kind, "tool%"));
+    else if (kind === "errors")
+      conditions.push(like(actionLogs.kind, "%error%"));
     else if (kind === "nudge") conditions.push(like(actionLogs.kind, "nudge:%"));
-    else if (kind === "errors") conditions.push(like(actionLogs.kind, "%error%"));
+    else if (kind === "turn") conditions.push(like(actionLogs.kind, "turn:%"));
+    else if (kind === "relay")
+      conditions.push(like(actionLogs.kind, "forward%"));
+    else if (kind === "responses")
+      conditions.push(
+        or(eq(actionLogs.kind, "turn:resolved"), like(actionLogs.kind, "tool:send_reply")),
+      );
     else conditions.push(eq(actionLogs.kind, kind));
   }
   if (q) {
@@ -54,7 +65,12 @@ export async function GET(req: Request) {
     })
     .from(grokbots);
 
-  return NextResponse.json({ logs: rows, bots, limit });
+  const logs = rows.map((r) => ({
+    ...r,
+    summary: logRowSummary(r.kind, r.payloadRedacted),
+  }));
+
+  return NextResponse.json({ logs, bots, limit });
 }
 
 export async function DELETE(req: Request) {

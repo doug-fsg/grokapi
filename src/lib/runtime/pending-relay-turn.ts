@@ -50,6 +50,18 @@ export async function openPendingTurn(input: {
         ne(pendingRelayTurns.id, id),
       ),
     );
+  await writeActionLog({
+    grokbotId: input.grokbotId,
+    conversationId: input.conversationId,
+    kind: "turn:opened",
+    payload: {
+      message_id: input.messageId,
+      content_preview: input.content.slice(0, 200),
+      forwarded_at: forwardedAt,
+      inbox_id: input.inboxId,
+      contact_name: input.contactName,
+    },
+  });
   return id;
 }
 
@@ -57,11 +69,12 @@ export async function resolvePendingTurn(
   grokbotId: string,
   conversationId: string,
   reason: string,
+  extra?: { outbound_preview?: string },
 ) {
   const db = getDb();
-  const updated = await db
-    .update(pendingRelayTurns)
-    .set({ status: "replied" })
+  const [row] = await db
+    .select()
+    .from(pendingRelayTurns)
     .where(
       and(
         eq(pendingRelayTurns.grokbotId, grokbotId),
@@ -69,15 +82,29 @@ export async function resolvePendingTurn(
         eq(pendingRelayTurns.status, "pending"),
       ),
     )
+    .limit(1);
+  if (!row) return 0;
+
+  const updated = await db
+    .update(pendingRelayTurns)
+    .set({ status: "replied" })
+    .where(eq(pendingRelayTurns.id, row.id))
     .returning({ id: pendingRelayTurns.id });
-  if (updated.length && reason === "agent_replied") {
-    await writeActionLog({
-      grokbotId,
-      conversationId,
-      kind: "nudge:resolved",
-      payload: { reason },
-    });
-  }
+  if (!updated.length) return 0;
+
+  await writeActionLog({
+    grokbotId,
+    conversationId,
+    kind: "turn:resolved",
+    payload: {
+      reason,
+      inbound_message_id: row.inboundMessageId,
+      inbound_preview: row.contentPreview,
+      nudges_before_resolve: row.nudgeCount,
+      forwarded_at: row.forwardedAt,
+      ...(extra?.outbound_preview ? { outbound_preview: extra.outbound_preview } : {}),
+    },
+  });
   return updated.length;
 }
 
@@ -189,12 +216,23 @@ export async function runReplyOverdueScan(nowMs = Date.now()) {
       .where(and(eq(pendingRelayTurns.id, fresh.id), eq(pendingRelayTurns.status, "pending")))
       .returning({ id: pendingRelayTurns.id });
     if (!stillPending.length) continue;
+    const nudgeBase = {
+      message_id: fresh.inboundMessageId,
+      content_preview: fresh.contentPreview,
+      number,
+      max: REPLY_OVERDUE_MAX,
+      forwarded_at: fresh.forwardedAt,
+    };
+
     if (schedule.status === "exhausted") {
       await writeActionLog({
         grokbotId: fresh.grokbotId,
         conversationId: fresh.conversationId,
         kind: "nudge:exhausted",
-        payload: { message_id: fresh.inboundMessageId },
+        payload: {
+          ...nudgeBase,
+          nudges_sent: number,
+        },
       });
     }
 
@@ -204,8 +242,7 @@ export async function runReplyOverdueScan(nowMs = Date.now()) {
         conversationId: fresh.conversationId,
         kind: "nudge:relay_error",
         payload: {
-          message_id: fresh.inboundMessageId,
-          number,
+          ...nudgeBase,
           error: relay.relay?.error ?? "sem webhook",
         },
       });
@@ -215,7 +252,7 @@ export async function runReplyOverdueScan(nowMs = Date.now()) {
         grokbotId: fresh.grokbotId,
         conversationId: fresh.conversationId,
         kind: "nudge:reply_overdue",
-        payload: { message_id: fresh.inboundMessageId, number, max: REPLY_OVERDUE_MAX },
+        payload: nudgeBase,
       });
     }
   }

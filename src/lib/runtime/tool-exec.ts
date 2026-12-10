@@ -16,6 +16,9 @@ import {
   ManytalksSendErrorException,
   parseManytalksSendError,
 } from "@/lib/manytalks/send-errors";
+import { contentPreview } from "@/lib/logs/content-preview";
+import { buildToolLogPayload } from "@/lib/logs/tool-payload";
+import { writeActionLog } from "@/lib/logs/write";
 import { emitDomainEvent } from "@/lib/runtime/domain-events";
 import { rememberConversationContact } from "@/lib/runtime/remember-contact";
 import { defaultManytalksAssigneeId } from "@/lib/manytalks/default-assignee";
@@ -31,7 +34,41 @@ function mt(manifest: ManifestV1) {
   });
 }
 
+function conversationIdForLog(ctx: { conversationId: string | number }) {
+  const id = ctx.conversationId;
+  if (id == null || id === "" || id === "__no_conversation__") return null;
+  return String(id);
+}
+
 export async function executeTool(
+  manifest: ManifestV1,
+  ctx: { conversationId: string | number; contactId?: number },
+  name: string,
+  args: Record<string, unknown>,
+) {
+  const convLog = conversationIdForLog(ctx);
+  try {
+    const result = await executeToolInner(manifest, ctx, name, args);
+    await writeActionLog({
+      grokbotId: manifest.grokbot.id,
+      conversationId: convLog,
+      kind: `tool:${name}`,
+      payload: buildToolLogPayload(name, args, result, true),
+    });
+    return result;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    await writeActionLog({
+      grokbotId: manifest.grokbot.id,
+      conversationId: convLog,
+      kind: `tool_error:${name}`,
+      payload: buildToolLogPayload(name, args, { error: msg }, false),
+    });
+    throw err;
+  }
+}
+
+async function executeToolInner(
   manifest: ManifestV1,
   ctx: { conversationId: string | number; contactId?: number },
   name: string,
@@ -67,7 +104,9 @@ export async function executeTool(
       throw new ManytalksSendErrorException(parseManytalksSendError(msg));
     }
     const { resolvePendingTurn } = await import("@/lib/runtime/pending-relay-turn");
-    await resolvePendingTurn(manifest.grokbot.id, String(ctx.conversationId), "send_reply");
+    await resolvePendingTurn(manifest.grokbot.id, String(ctx.conversationId), "send_reply", {
+      outbound_preview: contentPreview(content, 400),
+    });
     await emitDomainEvent(manifest.grokbot.id, "message_handled", {
       conversationId: String(ctx.conversationId),
       via: "send_reply",

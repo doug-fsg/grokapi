@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { grokbotsConfig } from "@/lib/db/schema";
+import { contentPreview } from "@/lib/logs/content-preview";
 import { writeActionLog } from "@/lib/logs/write";
 import { nowIso } from "@/lib/utils";
 
@@ -198,12 +199,19 @@ function relayForwardLogPayload(
   manytalks: OutboundEnvelope["manytalks"] | null,
   extra: Record<string, unknown>,
 ) {
+  const content =
+    manytalks?.content && String(manytalks.content).trim()
+      ? contentPreview(String(manytalks.content), 400)
+      : null;
   return {
     ...extra,
     event: envelope.event,
     conversation_id: relayLogConversationId(envelope, manytalks),
     message_id: manytalks?.message_id ?? null,
     inbox_id: manytalks?.inbox_id ?? null,
+    from: manytalks?.from ?? null,
+    contact_name: manytalks?.contact_name ?? null,
+    content_preview: content,
   };
 }
 
