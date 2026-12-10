@@ -17,9 +17,9 @@ export function ReliableAnalyticsChart({
   analytics: ReliableDashboardAnalytics;
 }) {
   const clipId = useId();
-  const { weekly, summary, quality, definitions } = analytics;
+  const { weekly, summary, quality } = analytics;
 
-  const { maxBar, maxRevenue, points } = useMemo(() => {
+  const points = useMemo(() => {
     const maxBar = Math.max(1, ...weekly.map((w) => Math.max(w.attended, w.paid)));
     const maxRevenue = Math.max(1, ...weekly.map((w) => w.revenue));
     const w = 640;
@@ -29,60 +29,44 @@ export function ReliableAnalyticsChart({
     const innerH = h - pad.t - pad.b;
     const step = innerW / Math.max(weekly.length, 1);
 
-    const points = weekly.map((row, i) => {
+    return weekly.map((row, i) => {
       const x = pad.l + i * step + step / 2;
       const attendedH = (row.attended / maxBar) * innerH;
       const paidH = (row.paid / maxBar) * innerH;
       const revY = pad.t + innerH - (row.revenue / maxRevenue) * innerH;
       return { ...row, x, attendedH, paidH, revY, step };
     });
-    return { maxBar, maxRevenue, points, w, h, pad, innerH };
   }, [weekly]);
 
   const hasData = weekly.some((w) => w.attended > 0 || w.paid > 0 || w.revenue > 0);
 
   return (
     <section className="mt-6 rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="font-display text-lg font-semibold">Resultado confiável · 12 semanas</h2>
-          <p className="mt-1 max-w-2xl text-sm text-[var(--grokbott-text-secondary)]">
-            Atendidas vs pagas por semana (primeiro evento de cada conversa). Receita = pagamentos
-            confirmados na semana, sem duplicar o mesmo pagamento.
-          </p>
-        </div>
-        <div className="text-right text-sm tabular-nums">
-          <p className="text-[var(--grokbott-text-secondary)]">
-            Conversão atendida → paga{" "}
-            <strong className="text-[var(--grokbott-text-primary)]">
-              {summary.conversionPercent != null ? `${summary.conversionPercent}%` : "—"}
-            </strong>
-          </p>
-          <p className="mt-1 text-xs text-[var(--grokbott-text-tertiary)]">
-            n={summary.attended} atendidas · {summary.paidConversations} pagas
-          </p>
-        </div>
+      <div>
+        <h2 className="font-display text-lg font-semibold">Últimas 12 semanas</h2>
+        <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
+          Atendimentos, pagamentos e receita confirmada, semana a semana.
+        </p>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-4 text-xs text-[var(--grokbott-text-secondary)]">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-[var(--grokbott-surface-3)]" />
-          1ª atendida na semana
+          Atendidas
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-sm bg-[var(--grokbott-accent-sunset)]" />
-          1º pagamento na semana
+          Pagas
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0 w-4 border-t-2 border-dashed border-[var(--grokbott-success)]" />
-          Receita na semana
+          Receita
         </span>
       </div>
 
       {!hasData ? (
         <p className="mt-8 text-sm text-[var(--grokbott-text-secondary)]">
-          Ainda não há dados suficientes. Os números aparecem assim que a IA atender e houver
-          pagamentos confirmados.
+          Os dados aparecem aqui conforme a IA atende e os pagamentos são confirmados.
         </p>
       ) : (
         <div className="mt-6 overflow-x-auto">
@@ -90,7 +74,7 @@ export function ReliableAnalyticsChart({
             viewBox="0 0 640 220"
             className="w-full min-w-[320px] max-w-3xl"
             role="img"
-            aria-label="Gráfico semanal de conversas atendidas, pagas e receita"
+            aria-label="Gráfico semanal de atendimentos, pagamentos e receita"
           >
             <defs>
               <clipPath id={clipId}>
@@ -156,36 +140,27 @@ export function ReliableAnalyticsChart({
 
       <details className="mt-6 rounded-xl border border-border bg-[var(--grokbott-surface-1)] p-4 text-sm">
         <summary className="cursor-pointer font-medium text-[var(--grokbott-text-primary)]">
-          Como estes números são calculados
+          Como contamos
         </summary>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-[var(--grokbott-text-secondary)]">
-          <li>{definitions.attendedConversation}</li>
-          <li>{definitions.paidConversation}</li>
-          <li>{definitions.revenue}</li>
-          <li>{definitions.weeklyAttended}</li>
-          <li>{definitions.weeklyPaid}</li>
-          <li>{definitions.weeklyRevenue}</li>
-        </ul>
+        <p className="mt-3 leading-relaxed text-[var(--grokbott-text-secondary)]">
+          Cada conversa entra na semana em que a IA respondeu pela primeira vez. O pagamento conta
+          quando está confirmado no painel, uma vez por cobrança. A receita é a soma desses valores,
+          sem repetir o mesmo pagamento.
+        </p>
         {(quality.orphanPaidPayments > 0 || quality.paymentsMissingConversation > 0) && (
           <p className="mt-3 text-xs text-[var(--grokbott-accent-sunset)]">
-            Atenção: {quality.orphanPaidPayments} pagamento(s) confirmado(s) sem conversa vinculada
-            {quality.paymentsMissingConversation > 0
-              ? `; ${quality.paymentsMissingConversation} evento(s) de cobrança sem conversation_id.`
-              : "."}
+            Alguns registros de pagamento ainda não estão ligados a uma conversa. Isso pode alterar
+            levemente o total até ser corrigido.
           </p>
         )}
-        <p className="mt-3 text-xs text-[var(--grokbott-text-tertiary)]">
-          Última atualização: {new Date(analytics.computedAt).toLocaleString("pt-BR")}. Não inclui
-          projeções comerciais — apenas eventos registrados neste painel.
-        </p>
       </details>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <MiniStat label="Receita confirmada" value={BRL(summary.revenue)} />
-        <MiniStat label="Ticket médio (por conversa paga)" value={BRL(summary.ticketMedio)} />
+        <MiniStat label="Ticket médio" value={BRL(summary.ticketMedio)} />
         <MiniStat
           label="Atendidas com cobrança"
-          value={`${summary.withCharge} / ${summary.attended}`}
+          value={`${summary.withCharge} de ${summary.attended}`}
         />
       </div>
     </section>

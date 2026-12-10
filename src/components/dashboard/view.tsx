@@ -46,11 +46,6 @@ export function DashboardView({
   analytics: ReliableDashboardAnalytics;
 }) {
   const month = new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-  const conversion =
-    analytics.summary.conversionPercent ??
-    (kpis.interested && kpis.interested > 0
-      ? Math.round((kpis.paidCount / kpis.interested) * 100)
-      : 0);
   const kanban = kpis.kanbanMoves ?? 0;
   const interested = kpis.interested ?? 0;
   const cold = kpis.coldFromPublicos ?? 0;
@@ -96,16 +91,10 @@ export function DashboardView({
             <p className="relative mt-3 font-display text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
               <CountUp value={kpis.paidAmount} format={BRL} />
             </p>
-            <div className="relative mt-4 flex flex-wrap gap-4 text-sm text-[var(--grokbott-text-secondary)]">
-              <span>
-                Ticket médio{" "}
-                <strong className="text-[var(--grokbott-text-primary)]">{BRL(kpis.ticketMedio)}</strong>
-              </span>
-              <span>
-                Conversão (atendida → paga){" "}
-                <strong className="text-[var(--grokbott-accent-sunset)]">{conversion}%</strong>
-              </span>
-            </div>
+            <p className="relative mt-4 text-sm text-[var(--grokbott-text-secondary)]">
+              Ticket médio{" "}
+              <strong className="text-[var(--grokbott-text-primary)]">{BRL(kpis.ticketMedio)}</strong>
+            </p>
           </div>
         </section>
 
