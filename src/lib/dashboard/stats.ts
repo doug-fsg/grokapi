@@ -1,5 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { getDb } from "@/lib/db";
+import { paymentCheckouts } from "@/lib/db/payments-schema";
 import {
   actionLogs,
   dashboardDailyStats,
@@ -7,7 +8,53 @@ import {
   paymentEvents,
   recoveryCohortMembers,
 } from "@/lib/db/schema";
+import {
+  mergeCheckoutPaid,
+  summarizePaidFromEvents,
+  ticketMedioFromFacts,
+  type PaymentRow,
+} from "@/lib/dashboard/analytics/payment-truth";
 import { jsonParse } from "@/lib/utils";
+
+async function reliablePaidTotals(grokbotId: string) {
+  const db = getDb();
+  const [paymentRows, checkoutRows] = await Promise.all([
+    db
+      .select({
+        asaasEventId: paymentEvents.asaasEventId,
+        paymentId: paymentEvents.paymentId,
+        status: paymentEvents.status,
+        amount: paymentEvents.amount,
+        conversationId: paymentEvents.conversationId,
+        createdAt: paymentEvents.createdAt,
+      })
+      .from(paymentEvents)
+      .where(eq(paymentEvents.grokbotId, grokbotId)),
+    db
+      .select({
+        id: paymentCheckouts.id,
+        conversationId: paymentCheckouts.conversationId,
+        amountCents: paymentCheckouts.amountCents,
+        paidAt: paymentCheckouts.paidAt,
+      })
+      .from(paymentCheckouts)
+      .where(
+        and(eq(paymentCheckouts.grokbotId, grokbotId), isNotNull(paymentCheckouts.paidAt)),
+      ),
+  ]);
+  const payments = paymentRows as PaymentRow[];
+  const eventAsaasIds = payments.map((p) => p.asaasEventId);
+  const eventFacts = summarizePaidFromEvents(payments);
+  const paidCheckouts = checkoutRows
+    .filter((c) => c.paidAt != null)
+    .map((c) => ({
+      id: c.id,
+      conversationId: c.conversationId,
+      amountCents: c.amountCents,
+      paidAt: c.paidAt as number,
+    }));
+  return mergeCheckoutPaid(eventFacts, paidCheckouts, eventAsaasIds);
+}
 
 export async function dashboardKpis(grokbotId: string) {
   const db = getDb();
@@ -15,21 +62,17 @@ export async function dashboardKpis(grokbotId: string) {
     .select()
     .from(domainEvents)
     .where(eq(domainEvents.grokbotId, grokbotId));
-  const payments = await db
-    .select()
-    .from(paymentEvents)
-    .where(eq(paymentEvents.grokbotId, grokbotId));
+  const [payments, paidFacts] = await Promise.all([
+    db.select().from(paymentEvents).where(eq(paymentEvents.grokbotId, grokbotId)),
+    reliablePaidTotals(grokbotId),
+  ]);
   const daily = await db
     .select()
     .from(dashboardDailyStats)
     .where(eq(dashboardDailyStats.grokbotId, grokbotId));
-  const paid = payments.filter((p) =>
-    String(p.status ?? "").toUpperCase().match(/RECEIVED|CONFIRMED|PAID/),
-  );
   const handled = events.filter((e) => e.type === "message_handled").length;
   const forwarded = events.filter((e) => e.type === "message_forwarded").length;
   const kanbanMoves = events.filter((e) => e.type === "kanban.moved").length;
-  const paidAmount = paid.reduce((s, p) => s + Number(p.amount ?? 0), 0);
   const origin = await approachOrigin(grokbotId, events);
   return {
     messagesHandled: handled,
@@ -42,9 +85,9 @@ export async function dashboardKpis(grokbotId: string) {
     kanbanMoves,
     chargesCreated: events.filter((e) => e.type.startsWith("asaas.")).length + payments.length,
     paymentsCount: payments.length,
-    paidCount: paid.length,
-    paidAmount,
-    ticketMedio: paid.length ? paidAmount / paid.length : 0,
+    paidCount: paidFacts.paidConversations,
+    paidAmount: paidFacts.revenue,
+    ticketMedio: ticketMedioFromFacts(paidFacts),
     recentEvents: events.slice(-20).reverse(),
     payments: payments.slice(-20).reverse(),
     daily: daily.map((d) => ({ day: d.day, ...jsonParse(d.statsJson, {}) })),

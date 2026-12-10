@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { dashboards, grokbots } from "@/lib/db/schema";
 import { readDashboardSession } from "@/lib/auth/session";
+import { loadReliableDashboardAnalytics } from "@/lib/dashboard/analytics/load";
 import { dashboardKpis } from "@/lib/dashboard/stats";
 import { DashboardGate } from "@/components/dashboard/gate";
 import { DashboardView } from "@/components/dashboard/view";
@@ -29,8 +30,11 @@ export default async function ClientDashboard({
     .from(grokbots)
     .where(eq(grokbots.id, dash.grokbotId))
     .limit(1);
-  const kpis = await dashboardKpis(dash.grokbotId);
+  const [kpis, analytics] = await Promise.all([
+    dashboardKpis(dash.grokbotId),
+    loadReliableDashboardAnalytics(dash.grokbotId),
+  ]);
   return (
-    <DashboardView slug={slug} name={bot?.name ?? "Conta"} kpis={kpis} />
+    <DashboardView slug={slug} name={bot?.name ?? "Conta"} kpis={kpis} analytics={analytics} />
   );
 }

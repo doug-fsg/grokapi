@@ -1,6 +1,22 @@
 /** Confiança mínima para repassar leitura da imagem ao Grok. */
 export const IMAGE_TRUST_THRESHOLD = 0.98;
 
+/**
+ * Copia leitura confiável da imagem para `manytalks.content` (rotinas que só leem content).
+ * Mantém `inbound_media` para quem quiser metadado/instrução.
+ */
+export function mergeTrustedImageIntoRelayContent(
+  content: string,
+  inboundMedia?: InboundMediaEnvelope | null,
+): string {
+  const trusted = inboundMedia?.image_content_trusted?.trim();
+  if (!trusted) return content.trim();
+  const base = content.trim();
+  if (!base) return trusted;
+  if (base.includes(trusted)) return base;
+  return `${base}\n${trusted}`;
+}
+
 export type UnsupportedAttachment = {
   file_type: string;
   label_pt: string;

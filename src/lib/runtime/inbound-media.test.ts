@@ -5,6 +5,7 @@ import {
   IMAGE_TRUST_THRESHOLD,
   labelUnsupportedFileType,
   mergeInboundMedia,
+  mergeTrustedImageIntoRelayContent,
 } from "@/lib/runtime/inbound-media";
 
 describe("labelUnsupportedFileType", () => {
@@ -41,6 +42,28 @@ describe("mergeInboundMedia", () => {
     assert.equal(m?.user_sent_image, true);
     assert.equal(m?.unsupported_attachments?.length, 1);
     assert.equal(m?.image_content_trusted, "Texto legível");
+  });
+});
+
+describe("mergeTrustedImageIntoRelayContent", () => {
+  it("copia trusted quando content vazio", () => {
+    assert.equal(
+      mergeTrustedImageIntoRelayContent("", {
+        user_sent_image: true,
+        image_content_trusted: "Recibo R$ 10",
+      }),
+      "Recibo R$ 10",
+    );
+  });
+
+  it("concatena legenda e trusted", () => {
+    assert.equal(
+      mergeTrustedImageIntoRelayContent("Olha isso", {
+        user_sent_image: true,
+        image_content_trusted: "Total 10",
+      }),
+      "Olha isso\nTotal 10",
+    );
   });
 });
 

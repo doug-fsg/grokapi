@@ -14,7 +14,9 @@ import {
   type InboundMediaEnvelope,
   labelUnsupportedFileType,
   mergeInboundMedia,
+  mergeTrustedImageIntoRelayContent,
 } from "@/lib/runtime/inbound-media";
+import { contentPreview } from "@/lib/logs/content-preview";
 import { writeActionLog } from "@/lib/logs/write";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
 import {
@@ -113,7 +115,10 @@ export async function resolveMessageRelayContent(input: {
   }
 
   const textChunks = [textPart, ...audioTexts].filter(Boolean);
-  const content = textChunks.join("\n");
+  let content = textChunks.join("\n");
+  if (inboundMedia) {
+    content = mergeTrustedImageIntoRelayContent(content, inboundMedia);
+  }
 
   const hasRelay =
     Boolean(content) ||
@@ -207,6 +212,15 @@ async function analyzeImages(input: {
       }
       if (analysis.trusted_content) {
         trustedParts.push(analysis.trusted_content);
+        await writeActionLog({
+          grokbotId: input.grokbotId,
+          conversationId: input.conversationId,
+          kind: "image:analyze_ok",
+          payload: {
+            confidence: analysis.confidence,
+            content_preview: contentPreview(analysis.trusted_content, 280),
+          },
+        });
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);

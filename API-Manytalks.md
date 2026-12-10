@@ -622,7 +622,7 @@ O conector ManyTalks Bot usa `transcribed_text` quando existe; senão transcreve
 
 ### 9.4 Imagem e outros anexos
 
-- **Imagem** (`file_type: image`): `manytalks.inbound_media.user_sent_image = true`. Conteúdo factual da foto só em `image_content_trusted` se a visão xAI reportar confiança **≥ 0,98**; senão o Grok recebe instrução para pedir foto mais nítida ou texto (sem inventar o que há na imagem).
+- **Imagem** (`file_type: image`): `manytalks.inbound_media.user_sent_image = true`. Conteúdo factual da foto só em `image_content_trusted` se a visão xAI reportar confiança **≥ 0,98**; o mesmo texto é **replicado em `manytalks.content`** quando não há legenda (compatibilidade). Senão o Grok recebe instrução para pedir foto mais nítida ou texto. Sucesso de visão: log `image:analyze_ok`; falha: `image:analyze_failed`. Modelo default: `grok-4-1-fast-non-reasoning` (`XAI_VISION_MODEL`).
 - **PDF, vídeo, documento, etc.**: listados em `unsupported_attachments`; `connector_instruction` manda o agente pedir explicação em texto ou outro formato — não finja leitura do arquivo.
 
 ---

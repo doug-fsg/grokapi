@@ -7,7 +7,7 @@ export type ImageAnalysis = {
   trusted_content: string | null;
 };
 
-const DEFAULT_MODEL = "grok-2-vision-1212";
+const DEFAULT_MODEL = "grok-4-1-fast-non-reasoning";
 
 const ANALYSIS_SCHEMA = {
   type: "object",

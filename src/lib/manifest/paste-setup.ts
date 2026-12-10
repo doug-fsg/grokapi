@@ -87,6 +87,7 @@ Envelope útil: \`manytalks.conversation_id\`, \`manytalks.content\`, \`manytalk
 ### inbound_media (anexos)
 - \`user_sent_image\`: cliente mandou foto.
 - \`image_content_trusted\`: só existe com leitura ≥98% de confiança — use como fato; não invente além disso.
+- O conector também copia \`image_content_trusted\` para \`manytalks.content\` quando a foto não tem legenda (compatibilidade). Priorize \`inbound_media\` se ambos existirem.
 - \`unsupported_attachments\`: PDF, vídeo, etc. — **não** finja que leu; siga \`connector_instruction\` (pedir explicação em texto ou foto nítida).
 
 Etiquetas (whitelist): ${labels}. Não chame app.manytalks.com.br direto.

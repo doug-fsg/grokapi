@@ -12,6 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { ReliableAnalyticsChart } from "@/components/dashboard/reliable-analytics-chart";
+import type { ReliableDashboardAnalytics } from "@/lib/dashboard/analytics/load";
 
 type Kpis = {
   messagesHandled: number;
@@ -36,16 +38,19 @@ export function DashboardView({
   slug,
   name,
   kpis,
+  analytics,
 }: {
   slug: string;
   name: string;
   kpis: Kpis;
+  analytics: ReliableDashboardAnalytics;
 }) {
   const month = new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const conversion =
-    kpis.messagesHandled > 0
-      ? Math.round((kpis.paidCount / kpis.messagesHandled) * 100)
-      : 0;
+    analytics.summary.conversionPercent ??
+    (kpis.interested && kpis.interested > 0
+      ? Math.round((kpis.paidCount / kpis.interested) * 100)
+      : 0);
   const kanban = kpis.kanbanMoves ?? 0;
   const interested = kpis.interested ?? 0;
   const cold = kpis.coldFromPublicos ?? 0;
@@ -97,7 +102,7 @@ export function DashboardView({
                 <strong className="text-[var(--grokbott-text-primary)]">{BRL(kpis.ticketMedio)}</strong>
               </span>
               <span>
-                Conversão{" "}
+                Conversão (atendida → paga){" "}
                 <strong className="text-[var(--grokbott-accent-sunset)]">{conversion}%</strong>
               </span>
             </div>
@@ -195,6 +200,8 @@ export function DashboardView({
             </div>
           </div>
         </section>
+
+        <ReliableAnalyticsChart analytics={analytics} />
 
         <ApproachChart points={kpis.approaches ?? []} />
 
