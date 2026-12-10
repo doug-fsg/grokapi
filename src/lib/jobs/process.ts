@@ -70,6 +70,17 @@ export async function processJob(job: {
       if (!grokbotId || !campaignId) throw new Error("run_recovery_outreach exige grokbotId e campaignId");
       const { runRecoveryOutreach } = await import("@/lib/recovery/outreach");
       await runRecoveryOutreach(campaignId, grokbotId);
+    } else if (job.type === "flush_relay_coalesce") {
+      const grokbotId = String(payload.grokbotId ?? "");
+      const conversationId = String(payload.conversationId ?? "");
+      if (!grokbotId || !conversationId) {
+        throw new Error("flush_relay_coalesce exige grokbotId e conversationId");
+      }
+      const { flushRelayCoalesce } = await import("@/lib/runtime/relay-coalesce");
+      await flushRelayCoalesce(grokbotId, conversationId);
+    } else if (job.type === "scan_reply_overdue") {
+      const { runReplyOverdueScan } = await import("@/lib/runtime/pending-relay-turn");
+      await runReplyOverdueScan();
     } else if (job.type === "scan_win_patterns") {
       const grokbotId = String(payload.grokbotId ?? "");
       const scanId = String(payload.scanId ?? "");
@@ -120,6 +131,8 @@ export async function processJob(job: {
     const msg = err instanceof Error ? err.message : String(err);
     if (
       payload.grokbotId &&
+      job.type !== "scan_reply_overdue" &&
+      job.type !== "flush_relay_coalesce" &&
       job.type !== "scan_win_patterns" &&
       job.type !== "build_recovery_cohort" &&
       job.type !== "run_recovery_outreach"
@@ -131,6 +144,8 @@ export async function processJob(job: {
 }
 
 export async function drainJobs(limit = 8) {
+  const { flushDueRelayCoalesceBuffers } = await import("@/lib/runtime/relay-coalesce");
+  await flushDueRelayCoalesceBuffers();
   const { recoverStuckScanJobs } = await import("@/lib/patterns/cancel");
   await recoverStuckScanJobs();
   await getDb().update(jobs).set({ status: "pending" }).where(and(

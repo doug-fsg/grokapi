@@ -1,0 +1,164 @@
+{
+  "name": "Chatwoot → Grok (filtro agente + envelope)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chatwoot-to-grok",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": 204
+        }
+      },
+      "id": "a1b2c3d4-e5f6-4789-a012-3456789abcde",
+      "name": "Webhook Chatwoot",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "b2c3d4e5-f6a7-4890-b123-456789abcdef"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ========== CONFIG (edite aqui) ==========\nconst AGENT_ID = 4; // assignee / agente dono da conversa\nconst INBOX_IDS = []; // ex: [609] — [] = qualquer inbox\nconst ALLOWED_STATUS = ['open', 'pending'];\n// Grok no app: só mensagem do CLIENTE. Sua amostra era outgoing do agente 4.\nconst ONLY_INCOMING = true;\nconst IGNORE_PRIVATE = true;\nconst GROKBOT_ID = 'n8n';\n// =============================================\n\nconst item = $input.item.json;\n\n// Webhook n8n: Chatwoot fica em item.body (headers/webhookUrl ficam fora)\nconst root =\n  item.body &&\n  typeof item.body === 'object' &&\n  (item.body.event || item.body.conversation || item.body.message)\n    ? item.body\n    : item;\n\nconst event = String(root.event ?? root.event_type ?? '');\nif (event !== 'message_created') return [];\n\n// ManyTalks/Chatwoot: { message: {...} } OU mensagem plana na raiz do body\nconst message = root.message ?? root;\nconst conversation = root.conversation ?? message.conversation ?? {};\n\nif (IGNORE_PRIVATE && (message.private === true || root.private === true)) {\n  return [];\n}\n\nconst rawMt = message.message_type ?? root.message_type ?? message.type;\nconst mtStr = String(rawMt ?? '').toLowerCase();\nconst senderType = String(\n  message.sender_type ?? message.sender?.type ?? root.sender?.type ?? '',\n).toLowerCase();\nconst isIncoming =\n  mtStr === 'incoming' ||\n  mtStr === '0' ||\n  Number(rawMt) === 0 ||\n  senderType === 'contact';\n\nif (ONLY_INCOMING && !isIncoming) return [];\n\nconst status = String(conversation.status ?? 'open');\nif (ALLOWED_STATUS.length && !ALLOWED_STATUS.includes(status)) return [];\n\nconst inboxId = Number(\n  conversation.inbox_id ??\n    message.inbox_id ??\n    root.inbox?.id ??\n    root.inbox_id ??\n    0,\n);\nif (INBOX_IDS.length && !INBOX_IDS.includes(inboxId)) return [];\n\nconst meta = conversation.meta ?? {};\nconst assignee =\n  meta.assignee ??\n  conversation.assignee ??\n  (conversation.assignee_id != null\n    ? { id: conversation.assignee_id }\n    : null);\nconst assigneeNested =\n  conversation.messages?.[0]?.conversation?.assignee_id;\nconst assigneeIdRaw =\n  assignee?.id ?? conversation.assignee_id ?? assigneeNested ?? null;\nconst assigneeId =\n  assigneeIdRaw != null && Number.isFinite(Number(assigneeIdRaw))\n    ? Number(assigneeIdRaw)\n    : null;\n\nif (assigneeId != null && assigneeId !== AGENT_ID) return [];\n\nconst sender = message.sender ?? root.sender ?? {};\nconst contactMeta = meta.sender ?? {};\nconst isContactSender = senderType === 'contact';\n\nlet contactId = null;\nlet contactName = null;\nif (isContactSender && sender.id != null) {\n  contactId = Number(sender.id);\n  contactName = sender.name != null ? String(sender.name) : null;\n} else {\n  if (contactMeta.id != null) contactId = Number(contactMeta.id);\n  if (contactMeta.name != null) contactName = String(contactMeta.name);\n  if (contactId == null && conversation.contact_inbox?.contact_id != null) {\n    contactId = Number(conversation.contact_inbox.contact_id);\n  }\n}\n\nconst conversationId = String(\n  conversation.display_id ?? conversation.id ?? '',\n);\nconst messageId = String(message.id ?? root.id ?? '');\nif (!conversationId || !messageId) return [];\n\nconst accountId = Number(\n  root.account?.id ??\n    root.account_id ??\n    message.account_id ??\n    conversation.account_id ??\n    0,\n);\n\nconst labels = Array.isArray(conversation.labels)\n  ? conversation.labels.map(String)\n  : [];\n\nconst relay_bucket =\n  assigneeId == null\n    ? 'unassigned'\n    : assigneeId === AGENT_ID\n      ? 'assigned_to_me'\n      : 'assigned_other';\n\nreturn {\n  json: {\n    schema_version: '1.0',\n    event: 'message_created',\n    grokbot_id: GROKBOT_ID,\n    manytalks: {\n      account_id: accountId,\n      conversation_id: conversationId,\n      inbox_id: inboxId,\n      contact_id: Number.isFinite(contactId) ? contactId : null,\n      contact_name: contactName,\n      status,\n      message_id: messageId,\n      from: isIncoming ? 'client' : 'agent',\n      content: String(message.content ?? root.content ?? '').trim(),\n      assignee_id: assigneeId,\n      relay_bucket,\n    },\n    labels,\n    received_at: new Date().toISOString(),\n  },\n};"
+      },
+      "id": "c3d4e5f6-a7b8-4901-c234-56789abcdef0",
+      "name": "Filtrar e montar envelope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d4e5f6a7-b8c9-4012-d345-6789abcdef01",
+              "leftValue": "={{ $json.schema_version }}",
+              "rightValue": "1.0",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e5f6a7b8-c9d0-4123-e456-789abcdef012",
+      "name": "Passou no filtro?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://SUBSTITUA_URL_DO_GROK",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer SUBSTITUA_SUA_CHAVE"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "f6a7b8c9-d0e1-4234-f567-89abcdef0123",
+      "name": "HTTP → Grok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 200]
+    },
+    {
+      "parameters": {},
+      "id": "a7b8c9d0-e1f2-4345-a678-9abcdef01234",
+      "name": "Ignorar (filtro)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [780, 420]
+    },
+    {
+      "parameters": {
+        "content": "## Chatwoot → Grok\n\nPayload do n8n: use sempre **`item.body`** (não a raiz com headers).\n\n- **incoming** = cliente (`message_type` 0 / contact)\n- **outgoing** = agente (seu teste \"abc\" = User id 4) → bloqueado se `ONLY_INCOMING = true`\n\nTeste real: mande msg do WhatsApp do cliente na inbox 609.",
+        "height": 220,
+        "width": 420,
+        "color": 5
+      },
+      "id": "b8c9d0e1-f2a3-4456-b789-abcdef012345",
+      "name": "Notas",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-40, 80]
+    }
+  ],
+  "connections": {
+    "Webhook Chatwoot": {
+      "main": [
+        [
+          {
+            "node": "Filtrar e montar envelope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar e montar envelope": {
+      "main": [
+        [
+          {
+            "node": "Passou no filtro?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Passou no filtro?": {
+      "main": [
+        [
+          {
+            "node": "HTTP → Grok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ignorar (filtro)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "c9d0e1f2-a3b4-4567-c890-abcdef0123456",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

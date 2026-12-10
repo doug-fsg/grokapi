@@ -125,6 +125,8 @@ export async function sendPaymentCheckout(manifest: ManifestV1, displayId: strin
   if (!sending) throw new Error("O envio da cobrança já está em andamento. Consulte payment_status.");
   try {
     await client.sendMessage(conversationId, `Pagamento de ${checkout.offerName} — ${formatBrl(checkout.amountCents)}\n${checkout.checkoutUrl}`);
+    const { resolvePendingTurn } = await import("@/lib/runtime/pending-relay-turn");
+    await resolvePendingTurn(grokbotId, String(conversationId), "checkout");
   } catch {
     await db.update(paymentCheckouts).set({ sendClaimUntil: null })
       .where(and(eq(paymentCheckouts.id, checkout.id), eq(paymentCheckouts.sendClaimUntil, claim)));

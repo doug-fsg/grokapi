@@ -28,6 +28,15 @@ export function digestMessageWebhook(body: Payload) {
   };
 }
 
+/** Chatwoot/ManyTalks: outgoing público (não nota privada, não activity). */
+export function isPublicOutgoingMessage(message: Payload): boolean {
+  if (Boolean(message.private)) return false;
+  const raw = message.message_type ?? message.type;
+  const type = String(raw ?? "");
+  const n = typeof raw === "number" ? raw : Number(raw);
+  return type === "outgoing" || type === "1" || n === 1;
+}
+
 export type GrokTurnContext = {
   conversation_id: string;
   contact_id: number | null;

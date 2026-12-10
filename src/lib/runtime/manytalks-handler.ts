@@ -2,19 +2,18 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import {
   conversationStates,
-  domainEvents,
   grokbots,
   processedMessages,
 } from "@/lib/db/schema";
 import { loadPublishedManifest } from "@/lib/manifest/load-published";
 import { writeActionLog } from "@/lib/logs/write";
 import { extractInboxId, loadBotGate, shouldProcessInbox } from "@/lib/runtime/inbox-filter";
+import { resolveMessageRelayContent } from "@/lib/runtime/message-relay-content";
 import { digestMessageWebhook } from "@/lib/runtime/turn-context";
-import {
-  forwardToOutboundWebhook,
-  getOutboundWebhook,
-  type OutboundEnvelope,
-} from "@/lib/runtime/outbound-forward";
+import { getOutboundWebhook, type OutboundEnvelope } from "@/lib/runtime/outbound-forward";
+import { bufferClientRelayForward } from "@/lib/runtime/relay-coalesce";
+import { completeRelayForward } from "@/lib/runtime/relay-forward-complete";
+import { relayCoalesceEnabled } from "@/lib/runtime/relay-coalesce-config";
 import { nowIso } from "@/lib/utils";
 import { rememberConversationContact } from "@/lib/runtime/remember-contact";
 import { pickAssigneeName, pickKanbanStage } from "@/lib/patterns/listing";
@@ -26,6 +25,8 @@ import {
 } from "@/lib/runtime/relay-assignee-filter";
 import { isInActiveAudienceUnion } from "@/lib/recovery/campaign-store";
 import { decideAudienceRelay } from "@/lib/recovery/gate";
+import { dropPendingBecausePaused, resolvePendingTurn } from "@/lib/runtime/pending-relay-turn";
+import { isPublicOutgoingMessage } from "@/lib/runtime/turn-context";
 
 type Payload = Record<string, unknown>;
 
@@ -117,6 +118,11 @@ async function handleMessageCreated(
 ) {
   const digest = digestMessageWebhook(body);
   const message = (body.message ?? nested(body, "payload") ?? body) as Payload;
+  const conversationId = digest.conversation_id;
+  const messageId = digest.message_id;
+  if (conversationId && messageId && isPublicOutgoingMessage(message) && digest.content.trim()) {
+    await resolvePendingTurn(manifest.grokbot.id, conversationId, "agent_replied");
+  }
   const incoming = digest.from === "client";
   if (manifest.conversation_rules.only_incoming && !incoming) {
     return { skipped: true, reason: "não incoming" };
@@ -124,8 +130,6 @@ async function handleMessageCreated(
   if (manifest.conversation_rules.ignore_private && message.private) {
     return { skipped: true, reason: "privada" };
   }
-  const conversationId = digest.conversation_id;
-  const messageId = digest.message_id;
   if (!conversationId || !messageId) return { skipped: true, reason: "ids ausentes" };
 
   const db = getDb();
@@ -249,6 +253,26 @@ async function relayMessageCreated(
     return { skipped: true, reason: relayDecision.reason };
   }
 
+  const relayContent = await resolveMessageRelayContent({
+    grokbotId: manifest.grokbot.id,
+    conversationId,
+    message,
+    webhookRoot: body,
+  });
+  if (!relayContent.ok) {
+    await writeActionLog({
+      grokbotId: manifest.grokbot.id,
+      conversationId,
+      kind: "skip:relay_content",
+      payload: {
+        reason: relayContent.reason,
+        message_id: messageId,
+        inbox_id: inboxId,
+      },
+    });
+    return { skipped: true, reason: relayContent.reason };
+  }
+
   const [claimed] = await db
     .insert(processedMessages)
     .values({
@@ -277,6 +301,44 @@ async function relayMessageCreated(
     return { skipped: true, reason: "idempotente" };
   }
 
+  const contactNameResolved = sender.name != null ? String(sender.name) : null;
+  const contactSnapshot = {
+    conversationId,
+    contactId,
+    contactName: contactNameResolved,
+    convStatus: status,
+    kanbanStage: pickKanbanStage(conversation) ?? undefined,
+    labels: labelsFromBody,
+    inboxId,
+    assigneeName: pickAssigneeName(conversation),
+    assigneeId: assigneeAfter,
+  };
+
+  if (digest.from === "client" && relayCoalesceEnabled()) {
+    const buffered = await bufferClientRelayForward({
+      grokbotId: manifest.grokbot.id,
+      conversationId,
+      draft: {
+        account_id: manifest.manytalks.account_id,
+        inbox_id: inboxId,
+        contact_id: contactId,
+        contact_name: contactNameResolved,
+        status,
+        message_id: messageId,
+        content: relayContent.content,
+        message_ids: [messageId],
+        assignee_id: assigneeAfter,
+        auto_assigned: assign.assigned,
+        relay_bucket: relayDecision.bucket,
+        labels: labelsFromBody,
+        contact_snapshot: contactSnapshot,
+      },
+    });
+    if (buffered.coalesced) {
+      return { ok: true, coalesced: true, flush_at: buffered.flushAt };
+    }
+  }
+
   const envelope: OutboundEnvelope = {
     schema_version: "1.0",
     event: "message_created",
@@ -286,11 +348,11 @@ async function relayMessageCreated(
       conversation_id: conversationId,
       inbox_id: inboxId,
       contact_id: contactId,
-      contact_name: sender.name != null ? String(sender.name) : null,
+      contact_name: contactNameResolved,
       status,
       message_id: messageId,
       from: digest.from,
-      content: digest.content || String(message.content ?? "").trim(),
+      content: relayContent.content,
       assignee_id: assigneeAfter,
       auto_assigned: assign.assigned,
       relay_bucket: relayDecision.bucket,
@@ -298,48 +360,13 @@ async function relayMessageCreated(
     labels: labelsFromBody,
     received_at: nowIso(),
   };
-  const fwd = await forwardToOutboundWebhook({
+  const fwd = await completeRelayForward({
     grokbotId: manifest.grokbot.id,
-    url: outbound.url,
-    authHeader: outbound.authHeader,
-    authValue: outbound.authValue,
     envelope,
+    outbound: outbound as NonNullable<typeof outbound> & { url: string; authValue: string },
+    contactSnapshot,
+    relayContent: relayContent.content,
   });
-  await db.insert(domainEvents).values({
-    id: crypto.randomUUID(),
-    grokbotId: manifest.grokbot.id,
-    type: "message_forwarded",
-    payloadJson: JSON.stringify({
-      conversationId,
-      ok: fwd.ok,
-      status: fwd.status,
-    }),
-    createdAt: nowIso(),
-  });
-  await rememberConversationContact({
-    grokbotId: manifest.grokbot.id,
-    conversationId,
-    contactId,
-    contactName,
-    convStatus: status,
-    kanbanStage: pickKanbanStage(conversation) ?? undefined,
-    labels: labelsFromBody,
-    inboxId,
-    assigneeName: pickAssigneeName(conversation),
-    assigneeId: assigneeAfter,
-  });
-  await db
-    .update(grokbots)
-    .set({
-      lastHealthAt: nowIso(),
-      lastError: fwd.ok
-        ? null
-        : fwd.error
-          ? `forward outbound: ${fwd.error}`
-          : `forward outbound HTTP ${fwd.status}`,
-      updatedAt: nowIso(),
-    })
-    .where(eq(grokbots.id, manifest.grokbot.id));
   return { ok: fwd.ok, forwarded: true, status: fwd.status };
 }
 
@@ -365,6 +392,7 @@ async function upsertPause(grokbotId: string, conversationId: string, reason: st
           eq(conversationStates.conversationId, conversationId),
         ),
       );
+    await dropPendingBecausePaused(grokbotId, conversationId);
     return;
   }
   await db.insert(conversationStates).values({
@@ -374,6 +402,7 @@ async function upsertPause(grokbotId: string, conversationId: string, reason: st
     pauseReason: reason,
     updatedAt: nowIso(),
   });
+  await dropPendingBecausePaused(grokbotId, conversationId);
 }
 
 export async function recordBotError(grokbotId: string, error: string) {

@@ -66,6 +66,8 @@ export async function executeTool(
       const msg = err instanceof Error ? err.message : String(err);
       throw new ManytalksSendErrorException(parseManytalksSendError(msg));
     }
+    const { resolvePendingTurn } = await import("@/lib/runtime/pending-relay-turn");
+    await resolvePendingTurn(manifest.grokbot.id, String(ctx.conversationId), "send_reply");
     await emitDomainEvent(manifest.grokbot.id, "message_handled", {
       conversationId: String(ctx.conversationId),
       via: "send_reply",
@@ -211,6 +213,8 @@ async function setPaused(grokbotId: string, conversationId: string, reason: stri
           eq(conversationStates.conversationId, conversationId),
         ),
       );
+    const { dropPendingBecausePaused } = await import("@/lib/runtime/pending-relay-turn");
+    await dropPendingBecausePaused(grokbotId, conversationId);
     return;
   }
   await db.insert(conversationStates).values({
@@ -220,4 +224,6 @@ async function setPaused(grokbotId: string, conversationId: string, reason: stri
     pauseReason: reason,
     updatedAt: nowIso(),
   });
+  const { dropPendingBecausePaused } = await import("@/lib/runtime/pending-relay-turn");
+  await dropPendingBecausePaused(grokbotId, conversationId);
 }

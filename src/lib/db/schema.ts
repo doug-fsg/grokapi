@@ -335,3 +335,41 @@ export const grokbotRelayAllowlist = sqliteTable(
     index("grokbot_relay_allowlist_bot_contact_idx").on(t.grokbotId, t.contactId),
   ],
 );
+
+/** Agrega mensagens inbound rápidas da mesma conversa antes de um POST ao Grok. */
+export const relayCoalesceBuffers = sqliteTable(
+  "relay_coalesce_buffers",
+  {
+    id: text("id").primaryKey(),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").notNull(),
+    flushAt: text("flush_at").notNull(),
+    draftJson: text("draft_json").notNull(),
+  },
+  (t) => [index("relay_coalesce_flush_idx").on(t.flushAt)],
+);
+
+/** Turno encaminhado ao Grok ainda sem resposta na conversa (reply_overdue). */
+export const pendingRelayTurns = sqliteTable(
+  "pending_relay_turns",
+  {
+    id: text("id").primaryKey(),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    conversationId: text("conversation_id").notNull(),
+    inboundMessageId: text("inbound_message_id").notNull(),
+    contactId: integer("contact_id"),
+    contactName: text("contact_name"),
+    inboxId: integer("inbox_id"),
+    contentPreview: text("content_preview"),
+    forwardedAt: text("forwarded_at").notNull(),
+    status: text("status").notNull().default("pending"),
+    nudgeCount: integer("nudge_count").notNull().default(0),
+    nextNudgeAt: text("next_nudge_at"),
+    lastNudgeAt: text("last_nudge_at"),
+  },
+  (t) => [index("pending_relay_turns_due_idx").on(t.status, t.nextNudgeAt)],
+);

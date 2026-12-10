@@ -136,6 +136,7 @@ export function compileRuntimeSystem(input: RuntimeSystemInput): string {
       : "",
     "",
     "Prioridade: operador > cliente > este guia.",
+    "reply_overdue: lembrete de turno sem send_reply. Idempotente pelo manytalks.message_id — se já respondeu essa mensagem, ignore. Não envie texto ao cliente só por causa do aviso.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -314,6 +315,7 @@ function buildRuntimeReadyPayload(manifest: ManifestV1): RuntimeReadyPayload {
         "Content-Type, X-Grokbot-Id, e o auth_header/auth_value configurados (ex. Authorization)",
       events_forwarded: [
         "message_created",
+        "reply_overdue",
         "manifest_published",
         "integration_test",
         "audience_activated",
@@ -512,7 +514,13 @@ export function buildGrokInstructionPreview(
       },
       forward_headers:
         "Content-Type, X-Grokbot-Id, e o auth_header/auth_value configurados (ex. Authorization)",
-      events_forwarded: ["message_created"],
+      events_forwarded: [
+        "message_created",
+        "reply_overdue",
+        "manifest_published",
+        "integration_test",
+        "audience_activated",
+      ],
       note: "PUT registra URL + cabeçalho de auth. A plataforma filtra inbox e POSTa o envelope com esse header.",
     },
   };

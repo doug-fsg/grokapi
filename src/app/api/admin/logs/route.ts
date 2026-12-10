@@ -19,6 +19,7 @@ export async function GET(req: Request) {
   if (grokbotId) conditions.push(eq(actionLogs.grokbotId, grokbotId));
   if (kind) {
     if (kind === "tools") conditions.push(like(actionLogs.kind, "tool%"));
+    else if (kind === "nudge") conditions.push(like(actionLogs.kind, "nudge:%"));
     else if (kind === "errors") conditions.push(like(actionLogs.kind, "%error%"));
     else conditions.push(eq(actionLogs.kind, kind));
   }

@@ -5,6 +5,14 @@ import { loadEnvFile } from "../src/lib/load-env";
 async function loop() {
   loadEnvFile();
   console.log("GrokBot worker iniciado");
+  const enqueueOverdueScan = () => {
+    const minute = new Date().toISOString().slice(0, 16);
+    void enqueueJob("scan_reply_overdue", {}, undefined, `scan_reply_overdue:${minute}`).catch(
+      () => undefined,
+    );
+  };
+  enqueueOverdueScan();
+  setInterval(enqueueOverdueScan, 60 * 1000);
   setInterval(() => {
     void enqueueJob("aggregate_dashboard_daily", { grokbotId: "*" }).catch(() => undefined);
   }, 15 * 60 * 1000);

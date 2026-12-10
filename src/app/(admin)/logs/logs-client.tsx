@@ -109,6 +109,7 @@ export function LogsClient() {
             <option value="asaas_payment_confirmed">Asaas pago</option>
             <option value="forward:outbound">Relay → Grok</option>
             <option value="skip:idempotent">Relay ignorado (idempotente)</option>
+            <option value="nudge">Avisos reply_overdue</option>
           </select>
         </div>
         <div className="space-y-1 md:col-span-2">
@@ -116,7 +117,7 @@ export function LogsClient() {
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="conversation, tool, estágio…"
+            placeholder="conversation, tool, nudge:…"
             onKeyDown={(e) => {
               if (e.key === "Enter") void load();
             }}

@@ -17,6 +17,48 @@ export async function enqueueJob(type: string, payload: unknown, runAt = nowIso(
   return id;
 }
 
+/** Reagenda job fixo (debounce de relay) sem duplicar na fila. */
+export async function upsertDelayedJob(
+  id: string,
+  type: string,
+  payload: unknown,
+  runAt: string,
+) {
+  const db = getDb();
+  const [existing] = await db
+    .select({ status: jobs.status })
+    .from(jobs)
+    .where(eq(jobs.id, id))
+    .limit(1);
+  // Nova mensagem durante flush: só atualiza o buffer; scanDueRelayCoalesceBuffers reagenda.
+  if (existing?.status === "running") {
+    return id;
+  }
+  const payloadJson = JSON.stringify(payload);
+  await db
+    .insert(jobs)
+    .values({
+      id,
+      type,
+      payloadJson,
+      status: "pending",
+      runAt,
+      attempts: 0,
+      createdAt: nowIso(),
+    })
+    .onConflictDoUpdate({
+      target: jobs.id,
+      set: {
+        type,
+        payloadJson,
+        status: "pending",
+        runAt,
+        lastError: null,
+      },
+    });
+  return id;
+}
+
 export async function claimPendingJobs(limit = 5) {
   const db = getDb();
   const claimed: (typeof jobs.$inferSelect)[] = [];

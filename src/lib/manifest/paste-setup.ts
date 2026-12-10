@@ -40,7 +40,7 @@ export function buildPasteableGrokBotSetup(input: {
     manifest_url: manifestUrl,
     tools_url: toolsUrl,
     tools_enabled: tools,
-    webhook_events: ["message_created", "manifest_published", "integration_test"],
+    webhook_events: ["message_created", "reply_overdue", "manifest_published", "integration_test"],
     conversation_id: "display_id no envelope (não é o id interno)",
     limits: {
       labels_allowed: m.labels.allowed_titles,
@@ -78,6 +78,7 @@ Para falar com alguém sem conversa aberta: **start_conversation** (1 chamada �
 | event | ação |
 |-------|------|
 | message_created | GET /manifest se ainda não carregou nesta sessão; responda com POST /tools |
+| reply_overdue | Não é mensagem nova. Se já houve send_reply deste manytalks.message_id (ou um agente já respondeu), ignore. Não fale com o cliente só por este aviso |
 | manifest_published | GET /manifest de novo |
 | integration_test | Responda no chat: só **✅** se \`ok:true\`, ou **❌** + passo falho. Asaas sem chave não conta como falha (\`probes\` skipped). Não use tools |
 

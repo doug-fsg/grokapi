@@ -607,6 +607,19 @@ Inclua `contact_kanban_stage_changed` explicitamente (não vem em todos os padr�
 
 Webhooks por **inbox** usam subset de eventos de conversa/mensagem.
 
+### 9.3 Áudio (nota de voz / WhatsApp)
+
+No `message_created`, o corpo segue o [formato Chatwoot](https://www.chatwoot.com/docs/product/features/webhooks): `content` costuma vir **vazio** e o áudio em `attachments[]`:
+
+| Campo | Valor típico |
+|--------|----------------|
+| `content_type` | `text` (mesmo com anexo) |
+| `attachments[].file_type` | `audio` |
+| `attachments[].data_url` | URL Active Storage (redirect para `.ogg`, etc.) |
+| `attachments[].transcribed_text` | opcional — se o ManyTalks já transcreveu |
+
+O conector ManyTalks Bot usa `transcribed_text` quando existe; senão transcreve com **xAI STT** (`XAI_API_KEY`) e reenvia ao runtime Grok só o campo `manytalks.content` como texto (o Grok não vê que era áudio).
+
 ---
 
 ## 10. API pública (contatos finais / widget)
