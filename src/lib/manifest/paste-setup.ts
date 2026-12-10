@@ -82,7 +82,12 @@ Para falar com alguém sem conversa aberta: **start_conversation** (1 chamada �
 | manifest_published | GET /manifest de novo |
 | integration_test | Responda no chat: só **✅** se \`ok:true\`, ou **❌** + passo falho. Asaas sem chave não conta como falha (\`probes\` skipped). Não use tools |
 
-Envelope útil: \`manytalks.conversation_id\`, \`manytalks.content\`, \`manytalks.contact_id\`, \`labels\`.
+Envelope útil: \`manytalks.conversation_id\`, \`manytalks.content\`, \`manytalks.contact_id\`, \`labels\`, \`manytalks.inbound_media\` (quando houver).
+
+### inbound_media (anexos)
+- \`user_sent_image\`: cliente mandou foto.
+- \`image_content_trusted\`: só existe com leitura ≥98% de confiança — use como fato; não invente além disso.
+- \`unsupported_attachments\`: PDF, vídeo, etc. — **não** finja que leu; siga \`connector_instruction\` (pedir explicação em texto ou foto nítida).
 
 Etiquetas (whitelist): ${labels}. Não chame app.manytalks.com.br direto.
 

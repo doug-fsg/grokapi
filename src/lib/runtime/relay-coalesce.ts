@@ -6,6 +6,7 @@ import { upsertDelayedJob } from "@/lib/jobs/queue";
 import { getOutboundWebhook } from "@/lib/runtime/outbound-forward";
 import type { OutboundEnvelope } from "@/lib/runtime/outbound-forward";
 import { completeRelayForward } from "@/lib/runtime/relay-forward-complete";
+import { mergeInboundMedia, type InboundMediaEnvelope } from "@/lib/runtime/inbound-media";
 import {
   mergeRelayContents,
   nextRelayFlushAt,
@@ -37,6 +38,7 @@ export type RelayCoalesceDraft = {
     assigneeName?: string | null;
     assigneeId?: number | null;
   };
+  inbound_media?: InboundMediaEnvelope;
 };
 
 function bufferRowId(grokbotId: string, conversationId: string) {
@@ -53,6 +55,7 @@ export function mergeCoalesceDrafts(prev: RelayCoalesceDraft, next: RelayCoalesc
     content: mergeRelayContents(prev.content, next.content),
     message_ids: [...new Set([...prev.message_ids, ...next.message_ids])],
     message_id: next.message_id,
+    inbound_media: mergeInboundMedia(prev.inbound_media, next.inbound_media),
   };
 }
 
@@ -227,6 +230,7 @@ export async function flushRelayCoalesce(grokbotId: string, conversationId: stri
       assignee_id: draft.assignee_id,
       auto_assigned: draft.auto_assigned,
       relay_bucket: draft.relay_bucket,
+      ...(draft.inbound_media ? { inbound_media: draft.inbound_media } : {}),
     },
     labels: draft.labels,
     received_at: nowIso(),

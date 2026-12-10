@@ -620,6 +620,11 @@ No `message_created`, o corpo segue o [formato Chatwoot](https://www.chatwoot.co
 
 O conector ManyTalks Bot usa `transcribed_text` quando existe; senão transcreve com **xAI STT** (`XAI_API_KEY`) e reenvia ao runtime Grok só o campo `manytalks.content` como texto (o Grok não vê que era áudio).
 
+### 9.4 Imagem e outros anexos
+
+- **Imagem** (`file_type: image`): `manytalks.inbound_media.user_sent_image = true`. Conteúdo factual da foto só em `image_content_trusted` se a visão xAI reportar confiança **≥ 0,98**; senão o Grok recebe instrução para pedir foto mais nítida ou texto (sem inventar o que há na imagem).
+- **PDF, vídeo, documento, etc.**: listados em `unsupported_attachments`; `connector_instruction` manda o agente pedir explicação em texto ou outro formato — não finja leitura do arquivo.
+
 ---
 
 ## 10. API pública (contatos finais / widget)

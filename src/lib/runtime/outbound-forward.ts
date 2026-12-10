@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { grokbotsConfig } from "@/lib/db/schema";
 import { contentPreview } from "@/lib/logs/content-preview";
 import { writeActionLog } from "@/lib/logs/write";
+import type { InboundMediaEnvelope } from "@/lib/runtime/inbound-media";
 import { nowIso } from "@/lib/utils";
 
 export type OutboundEnvelope = {
@@ -22,6 +23,8 @@ export type OutboundEnvelope = {
     assignee_id?: number | null;
     auto_assigned?: boolean;
     relay_bucket?: "unassigned" | "assigned_to_me" | "assigned_other";
+    /** Imagens / arquivos não legíveis — instruções para o agente. */
+    inbound_media?: InboundMediaEnvelope;
   };
   labels: string[];
   received_at: string;

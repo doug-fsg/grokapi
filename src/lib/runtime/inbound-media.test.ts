@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  buildConnectorInstruction,
+  IMAGE_TRUST_THRESHOLD,
+  labelUnsupportedFileType,
+  mergeInboundMedia,
+} from "@/lib/runtime/inbound-media";
+
+describe("labelUnsupportedFileType", () => {
+  it("identifica PDF", () => {
+    assert.equal(labelUnsupportedFileType("file", "pdf"), "PDF");
+  });
+});
+
+describe("buildConnectorInstruction", () => {
+  it("instrui pedir texto para PDF", () => {
+    const s = buildConnectorInstruction({
+      user_sent_image: false,
+      unsupported_attachments: [{ file_type: "file", label_pt: "PDF" }],
+    });
+    assert.ok(s?.includes("não lê automaticamente"));
+    assert.ok(s?.includes("Não finja"));
+  });
+
+  it("imagem sem confiança não descreve foto", () => {
+    const s = buildConnectorInstruction({ user_sent_image: true });
+    assert.ok(s?.includes("não atingiu confiança"));
+  });
+});
+
+describe("mergeInboundMedia", () => {
+  it("une unsupported e imagem", () => {
+    const m = mergeInboundMedia(
+      {
+        user_sent_image: false,
+        unsupported_attachments: [{ file_type: "file", label_pt: "PDF" }],
+      },
+      { user_sent_image: true, image_content_trusted: "Texto legível", image_confidence: 0.99 },
+    );
+    assert.equal(m?.user_sent_image, true);
+    assert.equal(m?.unsupported_attachments?.length, 1);
+    assert.equal(m?.image_content_trusted, "Texto legível");
+  });
+});
+
+describe("IMAGE_TRUST_THRESHOLD", () => {
+  it("é 0.98", () => {
+    assert.equal(IMAGE_TRUST_THRESHOLD, 0.98);
+  });
+});

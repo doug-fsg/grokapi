@@ -2,18 +2,45 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { grokbotsSecrets } from "@/lib/db/schema";
 import { manytalksBase } from "@/lib/env";
-import { fixManytalksAttachmentUrl } from "@/lib/runtime/attachment-url";
 import { xaiSpeechToText } from "@/lib/grok/stt";
+import { xaiAnalyzeCustomerImage } from "@/lib/grok/vision";
+import {
+  attachmentDataUrl,
+  bytesToDataUrl,
+  downloadAttachmentBytes,
+} from "@/lib/runtime/attachment-download";
+import {
+  buildConnectorInstruction,
+  type InboundMediaEnvelope,
+  labelUnsupportedFileType,
+  mergeInboundMedia,
+} from "@/lib/runtime/inbound-media";
 import { writeActionLog } from "@/lib/logs/write";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
+import {
+  isAudioAttachment,
+  isImageAttachment,
+  isUnsupportedAttachment,
+  listWebhookAttachments,
+  type WebhookAttachment,
+} from "@/lib/runtime/webhook-attachments";
 
 type Payload = Record<string, unknown>;
 
 export type RelayContentResult =
-  | { ok: true; content: string; via: "text" | "manytalks_transcript" | "stt" | "mixed" }
+  | {
+      ok: true;
+      content: string;
+      via: "text" | "manytalks_transcript" | "stt" | "mixed" | "image" | "unsupported" | "attachments";
+      inbound_media?: InboundMediaEnvelope;
+    }
   | { ok: false; reason: string };
 
-/** Texto que o runtime Grok deve enxergar (áudio vira texto; sem metadado de anexo). */
+export { mergeInboundMedia };
+
+const MAX_IMAGE_BYTES = Number(process.env.XAI_VISION_MAX_BYTES ?? 15 * 1024 * 1024);
+
+/** Texto + contexto de mídia que o runtime Grok deve enxergar. */
 export async function resolveMessageRelayContent(input: {
   grokbotId: string;
   conversationId: string;
@@ -21,15 +48,14 @@ export async function resolveMessageRelayContent(input: {
   webhookRoot?: Payload;
 }): Promise<RelayContentResult> {
   const textPart = String(input.message.content ?? input.webhookRoot?.content ?? "").trim();
-  const audioAttachments = listAudioAttachments(input.message, input.webhookRoot);
+  const attachments = listWebhookAttachments(input.message, input.webhookRoot);
+  const audioAttachments = attachments.filter(isAudioAttachment);
+  const imageAttachments = attachments.filter(isImageAttachment);
+  const unsupportedAttachments = attachments.filter(isUnsupportedAttachment);
 
-  if (!audioAttachments.length) {
-    if (!textPart) return { ok: false, reason: "mensagem sem texto" };
-    return { ok: true, content: textPart, via: "text" };
-  }
-
-  const token = await loadManytalksToken(input.grokbotId);
+  const token = attachments.length ? await loadManytalksToken(input.grokbotId) : "";
   const base = manytalksBase();
+
   const audioTexts: string[] = [];
   let usedMt = false;
   let usedStt = false;
@@ -41,9 +67,9 @@ export async function resolveMessageRelayContent(input: {
       usedMt = true;
       continue;
     }
-    const url = audioDownloadUrl(att, base);
+    const url = attachmentDataUrl(att, base);
     if (!url) continue;
-    const transcribed = await transcribeAttachment({
+    const transcribed = await transcribeAudio({
       grokbotId: input.grokbotId,
       conversationId: input.conversationId,
       url,
@@ -56,66 +82,160 @@ export async function resolveMessageRelayContent(input: {
     }
   }
 
-  const chunks = [textPart, ...audioTexts].filter(Boolean);
-  if (!chunks.length) {
-    return {
-      ok: false,
-      reason: "áudio sem transcrição (configure XAI_API_KEY ou transcribed_text no ManyTalks)",
+  let inboundMedia: InboundMediaEnvelope | undefined;
+
+  if (unsupportedAttachments.length) {
+    inboundMedia = {
+      user_sent_image: false,
+      unsupported_attachments: unsupportedAttachments.map((att) => ({
+        file_type: String(att.file_type ?? "file"),
+        label_pt: labelUnsupportedFileType(
+          String(att.file_type ?? "file"),
+          String(att.extension ?? ""),
+        ),
+      })),
     };
+    inboundMedia.connector_instruction = buildConnectorInstruction(inboundMedia);
   }
 
-  const via: "text" | "manytalks_transcript" | "stt" | "mixed" =
-    textPart && audioTexts.length
-      ? "mixed"
-      : usedStt
-        ? "stt"
-        : usedMt
-          ? "manytalks_transcript"
-          : "text";
-
-  return { ok: true, content: chunks.join("\n"), via };
-}
-
-function listAudioAttachments(message: Payload, root?: Payload): AudioAtt[] {
-  const raw = [
-    ...(Array.isArray(message.attachments) ? message.attachments : []),
-    ...(Array.isArray(root?.attachments) ? root!.attachments! : []),
-  ];
-  const out: AudioAtt[] = [];
-  const seen = new Set<string>();
-  for (const item of raw) {
-    if (!item || typeof item !== "object") continue;
-    const att = item as Payload;
-    if (!isAudioAttachment(att)) continue;
-    const id = String(att.id ?? att.data_url ?? out.length);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    out.push({
-      transcribed_text: att.transcribed_text,
-      data_url: att.data_url,
-      extension: att.extension,
-      content_type: att.content_type,
+  if (imageAttachments.length) {
+    const imageMedia = await analyzeImages({
+      grokbotId: input.grokbotId,
+      conversationId: input.conversationId,
+      images: imageAttachments,
+      token,
+      base,
+      caption: textPart,
     });
+    inboundMedia = inboundMedia
+      ? mergeInboundMedia(inboundMedia, imageMedia) ?? imageMedia
+      : imageMedia;
   }
-  return out;
+
+  const textChunks = [textPart, ...audioTexts].filter(Boolean);
+  const content = textChunks.join("\n");
+
+  const hasRelay =
+    Boolean(content) ||
+    Boolean(inboundMedia?.user_sent_image) ||
+    Boolean(inboundMedia?.unsupported_attachments?.length);
+
+  if (!hasRelay) {
+    if (audioAttachments.length) {
+      return {
+        ok: false,
+        reason: "áudio sem transcrição (configure XAI_API_KEY ou transcribed_text no ManyTalks)",
+      };
+    }
+    return { ok: false, reason: "mensagem sem texto nem anexo tratável" };
+  }
+
+  const via = pickVia({
+    textPart,
+    audioTexts,
+    usedStt,
+    usedMt,
+    inboundMedia,
+  });
+
+  return {
+    ok: true,
+    content,
+    via,
+    ...(inboundMedia ? { inbound_media: inboundMedia } : {}),
+  };
 }
 
-type AudioAtt = {
-  transcribed_text?: unknown;
-  data_url?: unknown;
-  extension?: unknown;
-  content_type?: unknown;
-};
-
-function isAudioAttachment(att: Payload) {
-  const ft = att.file_type;
-  if (ft === "audio" || ft === 1 || ft === "1") return true;
-  const ct = String(att.content_type ?? "").toLowerCase();
-  return ct.startsWith("audio/");
+function pickVia(input: {
+  textPart: string;
+  audioTexts: string[];
+  usedStt: boolean;
+  usedMt: boolean;
+  inboundMedia?: InboundMediaEnvelope;
+}): "text" | "manytalks_transcript" | "stt" | "mixed" | "image" | "unsupported" | "attachments" {
+  const { inboundMedia } = input;
+  const hasUnsupported = Boolean(inboundMedia?.unsupported_attachments?.length);
+  const hasImage = inboundMedia?.user_sent_image;
+  if (input.textPart && input.audioTexts.length) return "mixed";
+  if (input.audioTexts.length) {
+    if (hasUnsupported || hasImage) return "attachments";
+    return input.usedStt ? "stt" : "manytalks_transcript";
+  }
+  if (hasUnsupported && hasImage) return "attachments";
+  if (hasUnsupported) return "unsupported";
+  if (hasImage) return "image";
+  return "text";
 }
 
-function audioDownloadUrl(att: AudioAtt, base: string) {
-  return fixManytalksAttachmentUrl(String(att.data_url ?? ""), base);
+async function analyzeImages(input: {
+  grokbotId: string;
+  conversationId: string;
+  images: WebhookAttachment[];
+  token: string;
+  base: string;
+  caption: string;
+}): Promise<InboundMediaEnvelope> {
+  const trustedParts: string[] = [];
+  let minConfidence: number | undefined;
+  let anyImage = false;
+
+  for (const att of input.images) {
+    anyImage = true;
+    const url = attachmentDataUrl(att, input.base);
+    if (!url) continue;
+    let imageUrlForApi = url;
+    try {
+      let hostMatches = false;
+      try {
+        hostMatches = new URL(url).hostname === new URL(input.base).hostname;
+      } catch {
+        hostMatches = false;
+      }
+      if (hostMatches || !/^https?:\/\//i.test(url)) {
+        const dl = await downloadAttachmentBytes(url, input.token, MAX_IMAGE_BYTES);
+        imageUrlForApi = bytesToDataUrl(dl.bytes, dl.mime || guessImageMime(att));
+      }
+      const analysis = await xaiAnalyzeCustomerImage({
+        imageUrl: imageUrlForApi,
+        caption: input.caption,
+      });
+      if (typeof analysis.confidence === "number") {
+        minConfidence =
+          minConfidence == null
+            ? analysis.confidence
+            : Math.min(minConfidence, analysis.confidence);
+      }
+      if (analysis.trusted_content) {
+        trustedParts.push(analysis.trusted_content);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await writeActionLog({
+        grokbotId: input.grokbotId,
+        conversationId: input.conversationId,
+        kind: "image:analyze_failed",
+        payload: { error: msg.slice(0, 220), url_host: safeHost(url) },
+      });
+    }
+  }
+
+  const media: InboundMediaEnvelope = {
+    user_sent_image: anyImage,
+    image_content_trusted: trustedParts.length ? trustedParts.join("\n---\n") : undefined,
+    image_confidence: minConfidence,
+  };
+  media.connector_instruction = buildConnectorInstruction(media);
+  return media;
+}
+
+function guessImageMime(att: WebhookAttachment) {
+  const ext = String(att.extension ?? "").toLowerCase();
+  if (ext === "png") return "image/png";
+  if (ext === "webp") return "image/webp";
+  if (ext === "gif") return "image/gif";
+  const ct = String(att.content_type ?? "");
+  if (ct.startsWith("image/")) return ct;
+  return "image/jpeg";
 }
 
 async function loadManytalksToken(grokbotId: string) {
@@ -127,7 +247,7 @@ async function loadManytalksToken(grokbotId: string) {
   return manytalksTokenFromEnc(row?.enc);
 }
 
-async function transcribeAttachment(input: {
+async function transcribeAudio(input: {
   grokbotId: string;
   conversationId: string;
   url: string;
@@ -141,7 +261,7 @@ async function transcribeAttachment(input: {
   } catch (errUrl) {
     const urlMsg = errUrl instanceof Error ? errUrl.message : String(errUrl);
     try {
-      const bytes = await downloadAudio(input.url, input.token);
+      const { bytes } = await downloadAttachmentBytes(input.url, input.token, 25 * 1024 * 1024);
       const filename = `voice.${input.extension || "ogg"}`;
       const viaFile = await xaiSpeechToText({
         file: { bytes, filename },
@@ -164,30 +284,6 @@ async function transcribeAttachment(input: {
     }
   }
   return "";
-}
-
-async function downloadAudio(url: string, manytalksToken: string) {
-  const headers: Record<string, string> = {};
-  if (manytalksToken && isSameManytalksHost(url)) {
-    headers.api_access_token = manytalksToken;
-  }
-  const res = await fetch(url, { headers, redirect: "follow" });
-  if (!res.ok) {
-    throw new Error(`download áudio HTTP ${res.status}`);
-  }
-  const buf = await res.arrayBuffer();
-  if (buf.byteLength < 1) throw new Error("download áudio vazio");
-  return new Uint8Array(buf);
-}
-
-function isSameManytalksHost(url: string) {
-  try {
-    const u = new URL(url);
-    const base = new URL(manytalksBase());
-    return u.hostname === base.hostname;
-  } catch {
-    return false;
-  }
 }
 
 function safeHost(url: string) {

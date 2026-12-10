@@ -332,6 +332,7 @@ async function relayMessageCreated(
         relay_bucket: relayDecision.bucket,
         labels: labelsFromBody,
         contact_snapshot: contactSnapshot,
+        inbound_media: relayContent.inbound_media,
       },
     });
     if (buffered.coalesced) {
@@ -356,6 +357,7 @@ async function relayMessageCreated(
       assignee_id: assigneeAfter,
       auto_assigned: assign.assigned,
       relay_bucket: relayDecision.bucket,
+      ...(relayContent.inbound_media ? { inbound_media: relayContent.inbound_media } : {}),
     },
     labels: labelsFromBody,
     received_at: nowIso(),
