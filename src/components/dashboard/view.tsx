@@ -1,19 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   ArrowUpRight,
   MessageSquare,
-  Sparkles,
   Users,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand/brand-mark";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { DASH } from "@/components/dashboard/dashboard-theme";
+import { DashPanel } from "@/components/dashboard/dashboard-panels";
+import { useChartFocus } from "@/components/dashboard/chart-interaction";
+import { DashReveal } from "@/components/dashboard/dash-scroll-reveal";
+import { DashboardMonthNav } from "@/components/dashboard/dashboard-month-nav";
+import { DashboardSectionNav } from "@/components/dashboard/dashboard-section-nav";
 import { ReliableAnalyticsChart } from "@/components/dashboard/reliable-analytics-chart";
 import type { ReliableDashboardAnalytics } from "@/lib/dashboard/analytics/load";
+import type { DashboardMonthNav as DashboardMonthNavType } from "@/lib/dashboard/resolve-month";
 
 type Kpis = {
   messagesHandled: number;
@@ -39,13 +45,14 @@ export function DashboardView({
   name,
   kpis,
   analytics,
+  period,
 }: {
   slug: string;
   name: string;
   kpis: Kpis;
   analytics: ReliableDashboardAnalytics;
+  period: DashboardMonthNavType;
 }) {
-  const month = new Date().toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const kanban = kpis.kanbanMoves ?? 0;
   const interested = kpis.interested ?? 0;
   const cold = kpis.coldFromPublicos ?? 0;
@@ -65,112 +72,135 @@ export function DashboardView({
         <header className="flex flex-wrap items-center justify-between gap-4">
           <BrandMark size="sm" lede="Desempenho" />
           <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--grokbott-success)]/30 bg-[var(--grokbott-success)]/10 px-2.5 py-1 text-xs text-[var(--grokbott-success)]">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--grokbott-success)]" />
-              IA em operação
+            <span className="text-xs text-[var(--grokbott-text-tertiary)]">
+              Atualizado a cada visita
             </span>
             <ThemeToggle />
           </div>
         </header>
 
-        <section className="mt-10 grid gap-8 lg:grid-cols-[1.35fr_0.65fr] lg:items-end">
-          <div>
-            <p className="text-sm capitalize text-[var(--grokbott-text-secondary)]">{month}</p>
-            <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
-              {name}
-            </h1>
-            <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--grokbott-text-secondary)]">
-              Resultados do assistente: atendimentos, interesse e o que já entrou no caixa.
-            </p>
-          </div>
-          <div className="dash-hero-card relative overflow-hidden rounded-2xl border border-border p-6 sm:p-8">
-            <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[var(--grokbott-accent-sunset)]/20 blur-3xl" />
-            <p className="relative text-xs font-medium uppercase tracking-[0.14em] text-[var(--grokbott-text-secondary)]">
-              Recebido
-            </p>
-            <p className="relative mt-3 font-display text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
-              <CountUp value={kpis.paidAmount} format={BRL} />
-            </p>
-            <p className="relative mt-4 text-sm text-[var(--grokbott-text-secondary)]">
-              Ticket médio{" "}
-              <strong className="text-[var(--grokbott-text-primary)]">{BRL(kpis.ticketMedio)}</strong>
-            </p>
-          </div>
+        <div className="mt-6">
+          <DashboardSectionNav />
+        </div>
+
+        <div className="mt-6">
+          <DashboardMonthNav slug={slug} period={period} />
+        </div>
+
+        <section
+          id="resumo"
+          className="mt-8 scroll-mt-28 grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start"
+        >
+          <DashReveal>
+            <div>
+              <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">{name}</h1>
+              <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--grokbott-text-secondary)]">
+                Resultados do assistente: atendimentos, interesse e o que já entrou no caixa.
+              </p>
+            </div>
+          </DashReveal>
+          <DashReveal delay={90}>
+            <div className="dash-hero-card relative overflow-hidden rounded-2xl p-5 sm:p-6">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--grokbott-text-secondary)]">
+                Recebido no mês
+              </p>
+              <p className="mt-2 font-display text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">
+                <CountUp value={kpis.paidAmount} format={BRL} />
+              </p>
+              <p className="mt-3 text-sm text-[var(--grokbott-text-secondary)]">
+                Ticket médio{" "}
+                <strong className="text-[var(--grokbott-text-primary)]">{BRL(kpis.ticketMedio)}</strong>
+              </p>
+            </div>
+          </DashReveal>
         </section>
 
         <section className="mt-8 grid gap-3 sm:grid-cols-3">
-          <Metric
-            icon={MessageSquare}
-            label="Respostas da IA"
-            value={kpis.messagesHandled}
-            hint="Quantas mensagens o assistente enviou (repete na mesma conversa)"
-          />
-          <Metric
-            icon={Sparkles}
-            label="Conversas atendidas"
-            value={interested}
-            hint={`${cold} da lista de Públicos · ${provoked} inbound`}
-          />
-          <Metric
-            icon={Wallet}
-            label="Pagamentos confirmados"
-            value={kpis.paidCount}
-            hint="Status recebido / pago"
-            accent
-          />
+          <DashReveal delay={0}>
+            <Metric
+              icon={MessageSquare}
+              label="Mensagens enviadas"
+              value={kpis.messagesHandled}
+              hint="Total de respostas (pode repetir na mesma conversa)"
+            />
+          </DashReveal>
+          <DashReveal delay={80}>
+            <Metric
+              icon={MessageSquare}
+              label="Conversas atendidas"
+              value={interested}
+              hint={`${cold} reativações · ${provoked} espontâneas`}
+              hintTitle={`${DASH.reactivation.hint} ${DASH.spontaneous.hint}`}
+            />
+          </DashReveal>
+          <DashReveal delay={160}>
+            <Metric
+              icon={Wallet}
+              label="Pagamentos confirmados"
+              value={kpis.paidCount}
+              hint="Status recebido ou pago"
+            />
+          </DashReveal>
         </section>
 
-        <section className="mt-8 grid gap-6 lg:grid-cols-5">
-          <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6 lg:col-span-3">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[var(--grokbott-accent-sunset)]" />
-              <h2 className="font-display text-lg font-semibold">Funil da IA</h2>
-            </div>
+        <section id="funil" className="mt-8 scroll-mt-28 grid gap-6 lg:grid-cols-5">
+          <DashReveal className="lg:col-span-3">
+          <DashPanel className="p-6">
+            <h2 className="font-display text-lg font-semibold">Funil</h2>
             <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-              Origem das {interested} conversas atendidas (Públicos + inbound = total).
+              {interested} conversas: {cold} reativações e {provoked} espontâneas.
             </p>
             <div className="mt-6 space-y-5">
               <FunnelRow
-                label="Públicos (lista fria)"
+                label={DASH.reactivation.label}
+                hint={DASH.reactivation.hint}
                 value={cold}
                 max={maxFunnel}
-                tone="muted"
+                barColor={DASH.reactivation.color}
               />
-              <FunnelRow label="Inbound (chamou sozinho)" value={provoked} max={maxFunnel} tone="mid" />
+              <FunnelRow
+                label={DASH.spontaneous.label}
+                hint={DASH.spontaneous.hint}
+                value={provoked}
+                max={maxFunnel}
+                barColor={DASH.spontaneous.color}
+              />
               {kanban > 0 ? (
-                <FunnelRow label="Funil (kanban)" value={kanban} max={maxFunnel} tone="mid" />
+                <FunnelRow
+                  label="Movimentos no kanban"
+                  hint="Mudanças de estágio no CRM."
+                  value={kanban}
+                  max={maxFunnel}
+                  barColor="var(--grokbott-surface-3)"
+                />
               ) : null}
               <FunnelRow
-                label="Recebeu"
+                label={DASH.paid.label}
+                hint={DASH.paid.hint}
                 value={kpis.paidCount}
                 max={maxFunnel}
-                tone="hot"
+                barColor={DASH.paid.color}
               />
             </div>
-          </div>
+          </DashPanel>
+          </DashReveal>
 
-          <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6 lg:col-span-2">
-            <h2 className="font-display text-lg font-semibold">Em uma frase</h2>
+          <DashReveal className="lg:col-span-2" delay={100}>
+          <DashPanel className="p-6">
+            <h2 className="font-display text-lg font-semibold">Resumo</h2>
             <p className="mt-4 text-sm leading-7 text-[var(--grokbott-text-secondary)]">
               {kpis.messagesHandled === 0 && kpis.paidCount === 0 ? (
-                <>
-                  O painel já está pronto. Assim que a IA atender, os números sobem aqui.
-                </>
+                <>Assim que houver atividade, os números aparecem aqui.</>
               ) : (
                 <>
-                  O assistente enviou{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">
                     {kpis.messagesHandled}
                   </strong>{" "}
-                  respostas em{" "}
+                  mensagens em{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">{interested}</strong>{" "}
-                  conversas —{" "}
-                  <strong className="text-[var(--grokbott-text-primary)]">{cold}</strong> vindas
-                  da lista de Públicos e{" "}
-                  <strong className="text-[var(--grokbott-text-primary)]">{provoked}</strong> por
-                  inbound — e confirmou{" "}
-                  <strong className="text-[var(--grokbott-accent-sunset)]">{kpis.paidCount}</strong>{" "}
-                  pagamentos —{" "}
+                  conversas ({cold} reativações, {provoked} espontâneas).{" "}
+                  <strong className="text-[var(--grokbott-text-primary)]">{kpis.paidCount}</strong>{" "}
+                  pagamentos confirmados,{" "}
                   <strong className="text-[var(--grokbott-text-primary)]">
                     {BRL(kpis.paidAmount)}
                   </strong>{" "}
@@ -178,41 +208,47 @@ export function DashboardView({
                 </>
               )}
             </p>
-            <div className="mt-6 rounded-xl border border-[var(--grokbott-accent-sunset)]/25 bg-[var(--grokbott-accent-sunset)]/10 p-4">
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--grokbott-accent-sunset)]">
-                Destaque
-              </p>
-              <p className="mt-2 font-display text-2xl font-semibold tabular-nums">
+            <div className="mt-6 rounded-lg border border-border bg-[var(--grokbott-surface-1)] p-4">
+              <p className="text-xs text-[var(--grokbott-text-tertiary)]">Ticket médio</p>
+              <p className="mt-1 font-display text-2xl font-semibold tabular-nums">
                 {BRL(kpis.ticketMedio)}
               </p>
-              <p className="mt-1 text-xs text-[var(--grokbott-text-secondary)]">Ticket médio pago</p>
             </div>
-          </div>
+          </DashPanel>
+          </DashReveal>
         </section>
 
-        <ReliableAnalyticsChart analytics={analytics} />
+        <section id="graficos" className="mt-8 scroll-mt-28 space-y-6">
+          <DashReveal>
+            <ReliableAnalyticsChart analytics={analytics} />
+          </DashReveal>
+          <DashReveal delay={120}>
+            <ApproachChart points={kpis.approaches ?? []} periodLabel={period.label} />
+          </DashReveal>
+        </section>
 
-        <ApproachChart points={kpis.approaches ?? []} />
-
-        <section className="mt-6 grid gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
+        <section id="contatos" className="mt-6 scroll-mt-28 grid gap-6 lg:grid-cols-2">
+          <DashReveal>
+          <DashPanel className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-[var(--grokbott-accent-sunset)]" />
+                  <Users className="h-4 w-4 text-[var(--grokbott-text-tertiary)]" />
                   <h2 className="font-display text-lg font-semibold">Contatos</h2>
                 </div>
                 <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-                  As mesmas conversas do card Conversas atendidas, com link para o ManyTalks.
+                  Conversas atendidas, com link para o ManyTalks.
                 </p>
               </div>
               <Button asChild variant="outline" size="sm">
                 <Link href={`/d/${slug}/contatos`}>Ver todos</Link>
               </Button>
             </div>
-          </div>
+          </DashPanel>
+          </DashReveal>
 
-          <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
+          <DashReveal delay={100}>
+          <DashPanel className="p-6">
             <h2 className="font-display text-lg font-semibold">Últimos pagamentos</h2>
             <ul className="mt-4 space-y-0">
               {kpis.payments.length ? (
@@ -239,7 +275,9 @@ export function DashboardView({
                       </div>
                       <div className="flex items-center gap-1 text-sm font-semibold tabular-nums">
                         {BRL(Number(p.amount ?? 0))}
-                        {paid ? <ArrowUpRight className="h-3.5 w-3.5 text-[var(--grokbott-success)]" /> : null}
+                        {paid ? (
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[var(--grokbott-success)]" />
+                        ) : null}
                       </div>
                     </li>
                   );
@@ -250,13 +288,15 @@ export function DashboardView({
                 </li>
               )}
             </ul>
-          </div>
+          </DashPanel>
+          </DashReveal>
         </section>
 
-        <footer className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-6 text-xs text-[var(--grokbott-text-tertiary)]">
-          <span>Powered by ManyTalks Bot</span>
-          <span>Dados atualizados a cada visita</span>
-        </footer>
+        <DashReveal>
+          <footer className="mt-12 border-t border-border pt-6 text-xs text-[var(--grokbott-text-tertiary)]">
+            ManyTalks Bot
+          </footer>
+        </DashReveal>
       </div>
     </div>
   );
@@ -264,51 +304,114 @@ export function DashboardView({
 
 function ApproachChart({
   points,
+  periodLabel,
 }: {
   points: { day: string; frios: number; provocados: number }[];
+  periodLabel: string;
 }) {
-  const max = Math.max(1, ...points.map((p) => p.frios + p.provocados));
+  const max = Math.max(1, ...points.map((p) => Math.max(p.frios, p.provocados)));
+  const react = DASH.reactivation;
+  const spont = DASH.spontaneous;
+  const chart = useChartFocus<string>(["reactivation", "spontaneous"]);
+  const selected = points.find((p) => p.day === chart.selectedKey) ?? null;
+
   return (
-    <section className="mt-6 rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-6">
-      <h2 className="font-display text-lg font-semibold">Abordagens · 14 dias</h2>
+    <DashPanel className="mt-6 p-6">
+      <h2 className="font-display text-lg font-semibold">Reativações e espontâneas</h2>
       <p className="mt-1 text-sm text-[var(--grokbott-text-secondary)]">
-        Barras por dia: Públicos (lista fria) vs inbound (fora da lista).
+        Origem das conversas em {periodLabel.toLowerCase()}. Clique no dia ou na legenda.
       </p>
-      <div className="mt-3 flex gap-4 text-xs text-[var(--grokbott-text-secondary)]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[var(--grokbott-surface-3)]" />
-          Públicos
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[var(--grokbott-accent-sunset)]" />
-          Inbound
-        </span>
+      <div className="mt-3 flex flex-wrap gap-2 text-xs text-[var(--grokbott-text-secondary)]">
+        <button
+          type="button"
+          className="dash-chart-legend inline-flex items-center gap-1.5"
+          aria-pressed={chart.activeSeries.has("reactivation")}
+          title={react.hint}
+          onClick={() => chart.toggleSeries("reactivation")}
+        >
+          <span className="h-2 w-2 rounded-full" style={{ background: react.color }} />
+          {react.label}
+        </button>
+        <button
+          type="button"
+          className="dash-chart-legend inline-flex items-center gap-1.5"
+          aria-pressed={chart.activeSeries.has("spontaneous")}
+          title={spont.hint}
+          onClick={() => chart.toggleSeries("spontaneous")}
+        >
+          <span className="h-2 w-2 rounded-full" style={{ background: spont.color }} />
+          {spont.label}
+        </button>
       </div>
-      <div className="mt-4 flex h-36 items-end gap-1">
+      <div className="mt-4 overflow-x-auto pb-1">
+        <div className="flex h-36 min-w-[640px] items-end gap-px sm:gap-0.5">
         {points.map((p) => {
           const coldH = Math.round((p.frios / max) * 100);
           const hotH = Math.round((p.provocados / max) * 100);
           const label = p.day.slice(8);
+          const d = Number(label);
+          const showLabel = d === 1 || d % 5 === 0;
+          const isSelected = chart.selectedKey === p.day;
+          const isFocus = chart.focusKey === p.day;
           return (
-            <div key={p.day} className="flex min-w-0 flex-1 flex-col items-center gap-1">
-              <div className="flex h-28 w-full items-end justify-center gap-0.5">
+            <button
+              key={p.day}
+              type="button"
+              className="dash-chart-week flex w-5 shrink-0 flex-col items-center gap-1 sm:w-6"
+              aria-pressed={isSelected}
+              title={`Dia ${label}: ${p.frios} reativações, ${p.provocados} espontâneas`}
+              onClick={() => chart.setSelectedKey(isSelected ? null : p.day)}
+              onMouseEnter={() => chart.setHoverKey(p.day)}
+              onMouseLeave={() => chart.setHoverKey(null)}
+            >
+              <div className="flex h-28 w-full max-w-[2.75rem] items-end justify-center gap-0.5">
                 <div
-                  className="w-1/2 rounded-t bg-[var(--grokbott-surface-3)]"
-                  style={{ height: `${Math.max(p.frios ? 8 : 0, coldH)}%` }}
-                  title={`${p.frios} frios`}
+                  className="dash-chart-bar"
+                  style={{
+                    height: `${Math.max(p.frios ? 6 : 0, coldH)}%`,
+                    background: react.color,
+                    opacity: chart.seriesOpacity("reactivation"),
+                  }}
                 />
                 <div
-                  className="w-1/2 rounded-t bg-[var(--grokbott-accent-sunset)]"
-                  style={{ height: `${Math.max(p.provocados ? 8 : 0, hotH)}%` }}
-                  title={`${p.provocados} provocados`}
+                  className="dash-chart-bar"
+                  style={{
+                    height: `${Math.max(p.provocados ? 6 : 0, hotH)}%`,
+                    background: spont.color,
+                    opacity: chart.seriesOpacity("spontaneous"),
+                  }}
                 />
               </div>
-              <span className="text-[10px] text-[var(--grokbott-text-tertiary)]">{label}</span>
-            </div>
+              <span
+                className={`text-[9px] tabular-nums ${
+                  isSelected || isFocus
+                    ? "font-medium text-[var(--grokbott-text-primary)]"
+                    : showLabel
+                      ? "text-[var(--grokbott-text-tertiary)]"
+                      : "text-transparent"
+                }`}
+              >
+                {label}
+              </span>
+            </button>
           );
         })}
+        </div>
       </div>
-    </section>
+      {selected ? (
+        <div
+          className="mt-4 rounded-lg border border-border bg-[var(--grokbott-surface-1)] p-4 text-sm animate-in fade-in duration-200"
+          role="status"
+        >
+          <p className="font-medium text-[var(--grokbott-text-primary)]">Dia {selected.day.slice(8)}</p>
+          <p className="mt-2 text-sm text-[var(--grokbott-text-secondary)]">
+            <span style={{ color: react.color }}>{selected.frios}</span> {react.label.toLowerCase()}{" "}
+            · <span style={{ color: spont.color }}>{selected.provocados}</span>{" "}
+            {spont.label.toLowerCase()}
+          </p>
+        </div>
+      ) : null}
+    </DashPanel>
   );
 }
 
@@ -317,62 +420,70 @@ function Metric({
   label,
   value,
   hint,
-  accent,
+  hintTitle,
 }: {
   icon: typeof MessageSquare;
   label: string;
   value: number;
   hint: string;
-  accent?: boolean;
+  hintTitle?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-border bg-[var(--grokbott-surface-2)] p-5">
+    <DashPanel className="p-5">
       <div className="flex items-center justify-between">
         <p className="text-xs text-[var(--grokbott-text-secondary)]">{label}</p>
-        <Icon
-          className={`h-4 w-4 ${accent ? "text-[var(--grokbott-accent-sunset)]" : "text-[var(--grokbott-text-tertiary)]"}`}
-        />
+        <Icon className="h-4 w-4 text-[var(--grokbott-text-tertiary)]" aria-hidden />
       </div>
-      <p
-        className={`mt-3 font-display text-3xl font-semibold tabular-nums tracking-tight ${
-          accent ? "text-[var(--grokbott-accent-sunset)]" : ""
-        }`}
-      >
+      <p className="mt-3 font-display text-3xl font-semibold tabular-nums tracking-tight">
         <CountUp value={value} />
       </p>
-      <p className="mt-2 text-xs text-[var(--grokbott-text-tertiary)]">{hint}</p>
-    </div>
+      <p className="mt-2 text-xs text-[var(--grokbott-text-tertiary)]" title={hintTitle}>
+        {hint}
+      </p>
+    </DashPanel>
   );
 }
 
 function FunnelRow({
   label,
+  hint,
   value,
   max,
-  tone,
+  barColor,
 }: {
   label: string;
+  hint?: string;
   value: number;
   max: number;
-  tone: "muted" | "mid" | "hot";
+  barColor: string;
 }) {
-  const pct = Math.max(8, Math.round((value / max) * 100));
-  const barColor =
-    tone === "hot"
-      ? "var(--grokbott-accent-sunset)"
-      : tone === "mid"
-        ? "color-mix(in srgb, var(--grokbott-accent-sunset) 55%, var(--grokbott-surface-3))"
-        : "var(--grokbott-surface-3)";
+  const pct = Math.max(value > 0 ? 8 : 0, Math.round((value / max) * 100));
+  const showDot = barColor !== "var(--grokbott-surface-3)";
   return (
     <div>
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <span className="text-sm text-[var(--grokbott-text-secondary)]">{label}</span>
-        <span className="font-display text-lg font-semibold tabular-nums">{value}</span>
+        <span
+          className="inline-flex cursor-help items-center gap-2 text-sm text-[var(--grokbott-text-secondary)]"
+          title={hint}
+        >
+          {showDot ? (
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: barColor }} />
+          ) : null}
+          {label}
+        </span>
+        <span className="font-display text-lg font-semibold tabular-nums text-[var(--grokbott-text-primary)]">
+          {value}
+        </span>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-[var(--grokbott-surface-1)]">
         <div
-          className="h-full rounded-full"
-          style={{ width: `${pct}%`, background: barColor }}
+          className="dash-funnel-fill h-full rounded-full"
+          style={
+            {
+              background: barColor,
+              "--dash-funnel-pct": `${pct}%`,
+            } as CSSProperties
+          }
         />
       </div>
     </div>
@@ -410,4 +521,3 @@ function CountUp({
   if (format) return <>{format(n)}</>;
   return <>{Math.round(n).toLocaleString("pt-BR")}</>;
 }
-

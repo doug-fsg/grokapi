@@ -9,14 +9,21 @@ import {
   recoveryCohortMembers,
 } from "@/lib/db/schema";
 import {
+  dayKeyBr,
+  daysInMonth,
+  isoInMonth,
+  type MonthKey,
+} from "@/lib/dashboard/analytics/period";
+import {
   mergeCheckoutPaid,
   summarizePaidFromEvents,
   ticketMedioFromFacts,
   type PaymentRow,
 } from "@/lib/dashboard/analytics/payment-truth";
+import type { DashboardMonthNav } from "@/lib/dashboard/resolve-month";
 import { jsonParse } from "@/lib/utils";
 
-async function reliablePaidTotals(grokbotId: string) {
+async function reliablePaidTotals(grokbotId: string, monthKey: MonthKey) {
   const db = getDb();
   const [paymentRows, checkoutRows] = await Promise.all([
     db
@@ -42,11 +49,17 @@ async function reliablePaidTotals(grokbotId: string) {
         and(eq(paymentCheckouts.grokbotId, grokbotId), isNotNull(paymentCheckouts.paidAt)),
       ),
   ]);
-  const payments = paymentRows as PaymentRow[];
-  const eventAsaasIds = payments.map((p) => p.asaasEventId);
+  const payments = (paymentRows as PaymentRow[]).filter((p) =>
+    isoInMonth(p.createdAt, monthKey),
+  );
+  const eventAsaasIds = paymentRows.map((p) => p.asaasEventId);
   const eventFacts = summarizePaidFromEvents(payments);
   const paidCheckouts = checkoutRows
-    .filter((c) => c.paidAt != null)
+    .filter(
+      (c) =>
+        c.paidAt != null &&
+        isoInMonth(new Date(c.paidAt).toISOString(), monthKey),
+    )
     .map((c) => ({
       id: c.id,
       conversationId: c.conversationId,
@@ -56,24 +69,27 @@ async function reliablePaidTotals(grokbotId: string) {
   return mergeCheckoutPaid(eventFacts, paidCheckouts, eventAsaasIds);
 }
 
-export async function dashboardKpis(grokbotId: string) {
+export async function dashboardKpis(grokbotId: string, period: DashboardMonthNav) {
+  const monthKey = period.monthKey;
   const db = getDb();
-  const events = await db
+  const eventsAll = await db
     .select()
     .from(domainEvents)
     .where(eq(domainEvents.grokbotId, grokbotId));
-  const [payments, paidFacts] = await Promise.all([
+  const eventsInMonth = eventsAll.filter((e) => isoInMonth(e.createdAt, monthKey));
+  const [paymentsAll, paidFacts] = await Promise.all([
     db.select().from(paymentEvents).where(eq(paymentEvents.grokbotId, grokbotId)),
-    reliablePaidTotals(grokbotId),
+    reliablePaidTotals(grokbotId, monthKey),
   ]);
+  const paymentsInMonth = paymentsAll.filter((p) => isoInMonth(p.createdAt, monthKey));
   const daily = await db
     .select()
     .from(dashboardDailyStats)
     .where(eq(dashboardDailyStats.grokbotId, grokbotId));
-  const handled = events.filter((e) => e.type === "message_handled").length;
-  const forwarded = events.filter((e) => e.type === "message_forwarded").length;
-  const kanbanMoves = events.filter((e) => e.type === "kanban.moved").length;
-  const origin = await approachOrigin(grokbotId, events);
+  const handled = eventsInMonth.filter((e) => e.type === "message_handled").length;
+  const forwarded = eventsInMonth.filter((e) => e.type === "message_forwarded").length;
+  const kanbanMoves = eventsInMonth.filter((e) => e.type === "kanban.moved").length;
+  const origin = await approachOrigin(grokbotId, eventsInMonth, daysInMonth(monthKey), monthKey);
   return {
     messagesHandled: handled,
     interested: origin.interested,
@@ -83,21 +99,17 @@ export async function dashboardKpis(grokbotId: string) {
     approaches: origin.approaches,
     messagesForwarded: forwarded,
     kanbanMoves,
-    chargesCreated: events.filter((e) => e.type.startsWith("asaas.")).length + payments.length,
-    paymentsCount: payments.length,
+    chargesCreated:
+      eventsInMonth.filter((e) => e.type.startsWith("asaas.")).length +
+      paymentsInMonth.length,
+    paymentsCount: paymentsInMonth.length,
     paidCount: paidFacts.paidConversations,
     paidAmount: paidFacts.revenue,
     ticketMedio: ticketMedioFromFacts(paidFacts),
-    recentEvents: events.slice(-20).reverse(),
-    payments: payments.slice(-20).reverse(),
+    recentEvents: eventsInMonth.slice(-20).reverse(),
+    payments: paymentsInMonth.slice(-20).reverse(),
     daily: daily.map((d) => ({ day: d.day, ...jsonParse(d.statsJson, {}) })),
   };
-}
-
-function dayKey(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toISOString().slice(0, 10);
 }
 
 /**
@@ -108,7 +120,10 @@ function dayKey(iso: string) {
 async function approachOrigin(
   grokbotId: string,
   events: { type: string; payloadJson: string; createdAt: string }[],
+  approachDays: string[],
+  monthKey: MonthKey,
 ) {
+  const daySet = new Set(approachDays);
   const db = getDb();
   const members = await db
     .select({
@@ -135,8 +150,8 @@ async function approachOrigin(
     const id = String(payload.conversationId ?? "").trim();
     if (!id) continue;
     handledIds.add(id);
-    const day = dayKey(event.createdAt);
-    if (!day) continue;
+    const day = dayKeyBr(event.createdAt);
+    if (!day || !daySet.has(day)) continue;
     if (publicIds.has(id)) {
       coldByDay.set(day, (coldByDay.get(day) ?? 0) + 1);
     } else {
@@ -147,9 +162,10 @@ async function approachOrigin(
   let coldDispatches = 0;
   for (const member of members) {
     if (member.proactiveStatus !== "sent" || !member.proactiveAt) continue;
+    if (!isoInMonth(member.proactiveAt, monthKey)) continue;
     coldDispatches += 1;
-    const day = dayKey(member.proactiveAt);
-    if (!day) continue;
+    const day = dayKeyBr(member.proactiveAt);
+    if (!day || !daySet.has(day)) continue;
     coldByDay.set(day, (coldByDay.get(day) ?? 0) + 1);
   }
 
@@ -160,18 +176,10 @@ async function approachOrigin(
       and(eq(actionLogs.grokbotId, grokbotId), eq(actionLogs.kind, "recovery_outreach_sent")),
     );
   for (const log of outreachLogs) {
-    const day = dayKey(log.createdAt);
-    if (!day) continue;
+    if (!isoInMonth(log.createdAt, monthKey)) continue;
+    const day = dayKeyBr(log.createdAt);
+    if (!day || !daySet.has(day)) continue;
     coldByDay.set(day, (coldByDay.get(day) ?? 0) + 1);
-  }
-
-  const days: string[] = [];
-  const cursor = new Date();
-  cursor.setUTCHours(0, 0, 0, 0);
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(cursor);
-    d.setUTCDate(cursor.getUTCDate() - i);
-    days.push(d.toISOString().slice(0, 10));
   }
 
   let coldFromPublicos = 0;
@@ -186,7 +194,7 @@ async function approachOrigin(
     coldFromPublicos,
     coldDispatches,
     provoked,
-    approaches: days.map((day) => ({
+    approaches: approachDays.map((day) => ({
       day,
       frios: coldByDay.get(day) ?? 0,
       provocados: provokedByDay.get(day) ?? 0,
