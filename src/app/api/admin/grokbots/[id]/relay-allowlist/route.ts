@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { grokbots } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import {
   addRelayAllowlistEntry,
   listRelayAllowlist,
@@ -13,9 +13,9 @@ export async function GET(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
   const entries = await listRelayAllowlist(id);
@@ -26,9 +26,9 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
 
@@ -60,9 +60,9 @@ export async function DELETE(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const url = new URL(req.url);
   const entryId = url.searchParams.get("entryId");
   if (!entryId) return fail("entryId obrigatório.", 400);

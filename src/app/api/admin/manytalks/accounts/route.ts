@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { adminGuard, fail } from "@/lib/admin/http";
+import {
+  filterManytalksAccounts,
+  visibleManytalksAccountIds,
+} from "@/lib/admin/manytalks-visible-accounts";
 import { manytalksPlatformToken, manytalksServiceToken } from "@/lib/env";
 import { listPlatformAccounts } from "@/lib/manytalks/platform";
 import { getServiceProfile } from "@/lib/manytalks/service";
@@ -9,8 +13,9 @@ import { getServiceProfile } from "@/lib/manytalks/service";
  * Fallback: PLATFORM_TOKEN se a rota /platform/.../accounts existir.
  */
 export async function GET() {
-  const { error } = await adminGuard();
+  const { session, error } = await adminGuard();
   if (error) return error;
+  const allowedAccountIds = await visibleManytalksAccountIds(session);
 
   if (manytalksServiceToken()) {
     try {
@@ -22,7 +27,7 @@ export async function GET() {
           email: profile.email,
           role: profile.role,
         },
-        accounts: profile.accounts,
+        accounts: filterManytalksAccounts(profile.accounts, allowedAccountIds),
       });
     } catch (err) {
       return fail(err instanceof Error ? err.message : "Falha no profile.", 502);
@@ -31,7 +36,10 @@ export async function GET() {
 
   if (manytalksPlatformToken()) {
     try {
-      const accounts = await listPlatformAccounts();
+      const accounts = filterManytalksAccounts(
+        await listPlatformAccounts(),
+        allowedAccountIds,
+      );
       return NextResponse.json({ source: "platform", accounts });
     } catch (err) {
       return fail(

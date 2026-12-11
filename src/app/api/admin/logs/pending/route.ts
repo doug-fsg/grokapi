@@ -3,11 +3,15 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { grokbots, pendingRelayTurns } from "@/lib/db/schema";
 import { adminGuard } from "@/lib/admin/http";
+import { filterGrokbotsForSession } from "@/lib/admin/operator-access";
 import { REPLY_OVERDUE_MAX } from "@/lib/runtime/reply-overdue-config";
 
 export async function GET(req: Request) {
-  const { error } = await adminGuard();
+  const { session, error } = await adminGuard();
   if (error) return error;
+  const visibleIds = new Set(
+    filterGrokbotsForSession(await getDb().select().from(grokbots), session.role).map((b) => b.id),
+  );
 
   const url = new URL(req.url);
   const grokbotId = url.searchParams.get("grokbotId")?.trim() || "";
@@ -39,7 +43,7 @@ export async function GET(req: Request) {
     .limit(limit);
 
   return NextResponse.json({
-    pending: rows.map((r) => ({
+    pending: rows.filter((r) => visibleIds.has(r.grokbotId)).map((r) => ({
       ...r,
       nudge_max: REPLY_OVERDUE_MAX,
       attempt_label:

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { runManytalksE2eSmoke } from "@/lib/admin/e2e-manytalks-smoke";
 import { compileManifest } from "@/lib/manifest/compile";
 
@@ -7,9 +7,9 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const body = (await req.json().catch(() => ({}))) as {
     phone?: string;
     contact_name?: string;

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { upsertDashboard } from "@/lib/admin/grokbot-service";
 import { decryptSecret } from "@/lib/crypto";
 import { getDb } from "@/lib/db";
@@ -17,9 +17,9 @@ export async function GET(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const [dash] = await getDb()
     .select()
     .from(dashboards)
@@ -43,9 +43,9 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const parsed = schema.safeParse(await req.json());
   if (!parsed.success) return fail("Senha do dashboard deve ter no mínimo 6 caracteres.");
   const slug = await upsertDashboard(id, parsed.data.password, parsed.data.slug);

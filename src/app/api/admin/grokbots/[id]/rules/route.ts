@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { stageRules } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 
 const item = z.object({
   id: z.string().optional(),
@@ -19,9 +19,9 @@ export async function PUT(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const parsed = z.object({ rules: z.array(item) }).safeParse(await req.json());
   if (!parsed.success) return fail("Regras inválidas.");
   const db = getDb();

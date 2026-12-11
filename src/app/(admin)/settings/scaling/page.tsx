@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/admin/page-header";
 import { Card } from "@/components/ui/card";
+import { getAdminPageSession } from "@/lib/admin/page-session";
+import { isSuperAdmin } from "@/lib/admin/operator-access";
 import { appUrl } from "@/lib/utils";
 
-export default function ScalingPage() {
+export default async function ScalingPage() {
+  const session = await getAdminPageSession();
+  if (!session || !isSuperAdmin(session.role)) redirect("/settings");
   const base = appUrl();
   const library = `${base}/api/library/v1`;
   const hooks = `${base}/api/hooks`;

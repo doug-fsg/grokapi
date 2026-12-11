@@ -1,9 +1,13 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+export const operatorRoles = ["operator", "super_admin"] as const;
+export type OperatorRole = (typeof operatorRoles)[number];
+
 export const operators = sqliteTable("operators", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
+  role: text("role").notNull().default("operator").$type<OperatorRole>(),
   createdAt: text("created_at").notNull(),
 });
 
@@ -16,6 +20,10 @@ export const grokbots = sqliteTable(
     manytalksAccountId: integer("manytalks_account_id").notNull(),
     manytalksBase: text("manytalks_base").notNull(),
     manifestVersion: integer("manifest_version").notNull().default(0),
+    /** Operadores comuns não listam nem acessam via API quando true. */
+    hiddenFromOperators: integer("hidden_from_operators", { mode: "boolean" })
+      .notNull()
+      .default(false),
     lastError: text("last_error"),
     lastHealthAt: text("last_health_at"),
     createdAt: text("created_at").notNull(),

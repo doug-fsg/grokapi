@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { notifyManifestPublished } from "@/lib/runtime/outbound-notify";
 import { publishManifest } from "@/lib/manifest/publish";
 
@@ -7,9 +7,9 @@ export async function POST(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   try {
     const manifest = await publishManifest(id);
     const notify = await notifyManifestPublished(id);

@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { grokbots, patternScans } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import {
   forwardToOutboundWebhook,
   getOutboundWebhook,
@@ -15,9 +15,9 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
 

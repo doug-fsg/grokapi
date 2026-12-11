@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { getDb } from "@/lib/db";
 import { grokbots } from "@/lib/db/schema";
 import { catalogSchema } from "@/lib/payments/catalog";
@@ -20,17 +20,17 @@ async function findBot(id: string) {
 }
 
 export async function GET(_req: Request, ctx: Context) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   if (!await findBot(id)) return fail("Agente não encontrado.", 404);
   return NextResponse.json(await paymentSettingsView(id), noStore);
 }
 
 export async function PUT(req: Request, ctx: Context) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   if (!await findBot(id)) return fail("Agente não encontrado.", 404);
   const body = schema.safeParse(await req.json().catch(() => null));
   if (!body.success) {

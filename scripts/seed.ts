@@ -1,33 +1,23 @@
-import { getDb } from "../src/lib/db";
-import { operators } from "../src/lib/db/schema";
-import { hashPassword } from "../src/lib/auth/password";
-import { nowIso } from "../src/lib/utils";
 import { loadEnvFile } from "../src/lib/load-env";
+import { ensureOperatorsFromEnv } from "../src/lib/bootstrap";
 
 async function main() {
   loadEnvFile();
-  const db = getDb();
-  const ts = nowIso();
-  const email = process.env.ADMIN_EMAIL ?? "admin@local.test";
-  const password = process.env.ADMIN_PASSWORD ?? "admin1234";
   if (process.env.NODE_ENV === "production") {
-    if (!process.env.ADMIN_EMAIL || !process.env.ADMIN_PASSWORD) {
-      throw new Error("ADMIN_EMAIL e ADMIN_PASSWORD obrigatórios no seed de produção.");
+    const hasSuper =
+      process.env.SUPER_ADMIN_EMAIL?.trim() && process.env.SUPER_ADMIN_PASSWORD;
+    const hasAdmin = process.env.ADMIN_EMAIL?.trim() && process.env.ADMIN_PASSWORD;
+    if (!hasSuper && !hasAdmin) {
+      throw new Error(
+        "Defina SUPER_ADMIN_EMAIL/PASSWORD e/ou ADMIN_EMAIL/PASSWORD no seed de produção.",
+      );
     }
-    if (password.length < 12 || password === "admin1234") {
-      throw new Error("ADMIN_PASSWORD de produção deve ter 12+ caracteres e não ser o default.");
+    const pw = process.env.SUPER_ADMIN_PASSWORD ?? process.env.ADMIN_PASSWORD ?? "";
+    if (pw.length < 12 || pw === "admin1234") {
+      throw new Error("Senha de operador em produção deve ter 12+ caracteres e não ser o default.");
     }
   }
-  const existingOps = await db.select().from(operators).limit(1);
-  if (!existingOps.length) {
-    await db.insert(operators).values({
-      id: crypto.randomUUID(),
-      email,
-      passwordHash: await hashPassword(password),
-      createdAt: ts,
-    });
-    console.log("operator:", email);
-  }
+  await ensureOperatorsFromEnv();
   console.log("seed ok");
 }
 

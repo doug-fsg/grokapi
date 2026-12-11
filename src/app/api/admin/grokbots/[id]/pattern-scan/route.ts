@@ -8,7 +8,7 @@ import {
   grokbotsSecrets,
   patternScans,
 } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { createManytalksClient } from "@/lib/manytalks/client";
 import { unwrapLabelTitles } from "@/lib/manytalks/labels";
@@ -32,9 +32,9 @@ export async function GET(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const url = new URL(req.url);
   const light = url.searchParams.get("light") === "1";
   const scanId = url.searchParams.get("scanId");
@@ -119,9 +119,9 @@ export async function POST(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const [bot] = await getDb().select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
   if (!(await cachedOpenCodeCliReady(true))) {

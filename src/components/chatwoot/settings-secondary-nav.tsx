@@ -7,11 +7,12 @@ import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/settings", label: "Configurações da conta", icon: Building2, exact: true },
-  { href: "/settings/scaling", label: "Como escalar", icon: Server, exact: false },
+  { href: "/settings/scaling", label: "Como escalar", icon: Server, exact: false, superOnly: true },
 ];
 
-export function SettingsSecondaryNav() {
+export function SettingsSecondaryNav({ superAdmin = false }: { superAdmin?: boolean }) {
   const path = usePathname();
+  const navItems = items.filter((i) => !i.superOnly || superAdmin);
   return (
     <nav
       className="hidden w-[15rem] shrink-0 flex-col border-r border-[rgb(var(--border-weak))] bg-[rgb(var(--surface-2))] md:flex"
@@ -21,7 +22,7 @@ export function SettingsSecondaryNav() {
         <h2 className="text-base font-semibold text-[rgb(var(--slate-12))]">Configurações</h2>
       </div>
       <ul className="flex flex-col gap-0.5 p-2">
-        {items.map((item) => {
+        {navItems.map((item) => {
           const active = item.exact ? path === item.href : path.startsWith(item.href);
           const Icon = item.icon;
           return (

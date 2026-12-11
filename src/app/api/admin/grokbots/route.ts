@@ -4,22 +4,28 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { grokbots } from "@/lib/db/schema";
 import { adminGuard, fail } from "@/lib/admin/http";
+import { filterGrokbotsForSession } from "@/lib/admin/operator-access";
 import { createGrokbot } from "@/lib/admin/grokbot-service";
 import { getLatestPlaybookStatusByBot } from "@/lib/patterns/scan";
 import { getRecoveryStatusByBot } from "@/lib/recovery/status";
 
 export async function GET() {
-  const { error } = await adminGuard();
+  const { session, error } = await adminGuard();
   if (error) return error;
-  const rows = await getDb().select().from(grokbots).orderBy(desc(grokbots.updatedAt));
+  const all = await getDb().select().from(grokbots).orderBy(desc(grokbots.updatedAt));
+  const rows = filterGrokbotsForSession(all, session.role);
   const ids = rows.map((r) => r.id);
   const playbookByBot = await getLatestPlaybookStatusByBot(ids);
   const recoveryByBot = await getRecoveryStatusByBot(ids);
   return NextResponse.json({
+    role: session.role,
     grokbots: rows.map((r) => ({
       ...r,
       playbook: playbookByBot[r.id] ?? null,
       recovery: recoveryByBot[r.id] ?? null,
+      ...(session.role === "super_admin"
+        ? { hiddenFromOperators: r.hiddenFromOperators }
+        : {}),
     })),
   });
 }

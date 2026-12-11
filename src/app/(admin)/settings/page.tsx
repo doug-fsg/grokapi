@@ -8,18 +8,32 @@ import {
 } from "@/lib/env";
 import { getServiceProfile } from "@/lib/manytalks/service";
 import { MercadoPagoSettings } from "@/components/admin/mercado-pago-settings";
+import { OperatorVisibilitySettings } from "@/components/admin/operator-visibility-settings";
 import { getMarketplace } from "@/lib/payments/marketplace";
 import { CALLBACK_PATH } from "@/lib/payments/mercado-pago";
 import { appUrl } from "@/lib/utils";
+import { getAdminPageSession } from "@/lib/admin/page-session";
+import {
+  filterManytalksAccounts,
+  visibleManytalksAccountIds,
+} from "@/lib/admin/manytalks-visible-accounts";
+import { isSuperAdmin } from "@/lib/admin/operator-access";
 
 export default async function SettingsPage() {
+  const session = await getAdminPageSession();
+  const superUser = Boolean(session && isSuperAdmin(session.role));
+  const allowedAccounts = session ? await visibleManytalksAccountIds(session) : null;
   const mt = manytalksEnvStatus();
-  const marketplace = await getMarketplace();
+  const marketplace = superUser ? await getMarketplace() : null;
   let profile: Awaited<ReturnType<typeof getServiceProfile>> | null = null;
   let profileError: string | null = null;
   if (manytalksServiceToken()) {
     try {
-      profile = await getServiceProfile();
+      const raw = await getServiceProfile();
+      profile = {
+        ...raw,
+        accounts: filterManytalksAccounts(raw.accounts, allowedAccounts),
+      };
     } catch (err) {
       profileError = err instanceof Error ? err.message : "Erro ao ler profile";
     }
@@ -31,10 +45,12 @@ export default async function SettingsPage() {
         title="Configurações gerais"
         lede="Integrações e preferências da plataforma."
       />
+      <OperatorVisibilitySettings />
       <Card className="space-y-3">
         <h2 className="text-lg font-semibold">Aparência</h2>
         <ThemeToggle />
       </Card>
+      {superUser ? (
       <Card className="space-y-3 text-sm">
         <h2 className="font-display text-lg font-semibold">Servidor</h2>
         <ul className="divide-y divide-border">
@@ -46,28 +62,37 @@ export default async function SettingsPage() {
           />
         </ul>
       </Card>
-      <MercadoPagoSettings
-        connection={marketplace ? { clientId: marketplace.clientId, ownerId: marketplace.ownerId } : null}
-        callbackUrl={`${appUrl()}${CALLBACK_PATH}`}
-        webhookUrl={`${appUrl()}/api/hooks/mercado-pago/payment`}
-      />
+      ) : null}
+      {superUser ? (
+        <MercadoPagoSettings
+          connection={marketplace ? { clientId: marketplace.clientId, ownerId: marketplace.ownerId } : null}
+          callbackUrl={`${appUrl()}${CALLBACK_PATH}`}
+          webhookUrl={`${appUrl()}/api/hooks/mercado-pago/payment`}
+        />
+      ) : null}
       <Card className="space-y-3 text-sm">
         <h2 className="font-display text-lg font-semibold">ManyTalks</h2>
         <p>
           Base:{" "}
           <span className="font-mono text-[var(--grokbott-text-primary)]">{mt.base}</span>
         </p>
-        <ul className="space-y-1 text-[var(--grokbott-text-secondary)]">
-          <li>
-            SERVICE_TOKEN:{" "}
-            {mt.serviceConfigured ? "ok — accounts, inboxes, API" : "faltando"}
-          </li>
-          <li>
-            PLATFORM_TOKEN:{" "}
-            {mt.platformConfigured ? "ok (opcional)" : "vazio (ok)"}
-          </li>
-        </ul>
-        {profile && (
+        {superUser ? (
+          <ul className="space-y-1 text-[var(--grokbott-text-secondary)]">
+            <li>
+              SERVICE_TOKEN:{" "}
+              {mt.serviceConfigured ? "ok — accounts, inboxes, API" : "faltando"}
+            </li>
+            <li>
+              PLATFORM_TOKEN:{" "}
+              {mt.platformConfigured ? "ok (opcional)" : "vazio (ok)"}
+            </li>
+          </ul>
+        ) : (
+          <p className="text-[var(--grokbott-text-secondary)]">
+            Bots vinculados a você aparecem em ManyTalks Bots e abaixo, se houver.
+          </p>
+        )}
+        {profile && profile.accounts.length > 0 && (
           <div className="rounded-md border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-3)] p-3">
             <p>
               Logado como <strong>{profile.email ?? profile.name}</strong> ({profile.role})
@@ -84,30 +109,36 @@ export default async function SettingsPage() {
         {profileError && (
           <p className="text-[var(--grokbott-danger)]">{profileError}</p>
         )}
-        <p className="text-xs text-[var(--grokbott-text-tertiary)]">
-          Um SERVICE_TOKEN no .env cobre as accounts do perfil. No wizard: account +
-          inboxes → publicar. Reinicie o{" "}
-          <code className="font-mono">pnpm dev</code> após editar o .env.
-        </p>
+        {superUser ? (
+          <p className="text-xs text-[var(--grokbott-text-tertiary)]">
+            Um SERVICE_TOKEN no .env cobre as accounts do perfil. No wizard: account +
+            inboxes → publicar. Reinicie o{" "}
+            <code className="font-mono">pnpm dev</code> após editar o .env.
+          </p>
+        ) : null}
       </Card>
-      <Card className="space-y-2 text-sm">
-        <h2 className="font-display text-lg font-semibold">Escalar / réplicas</h2>
-        <p className="text-[var(--grokbott-text-secondary)]">
-          Passo a passo pós-deploy:{" "}
-          <a href="/settings/scaling" className="underline">
-            Como escalar
-          </a>
-        </p>
-      </Card>
-      <Card className="space-y-2 text-sm">
-        <h2 className="font-display text-lg font-semibold">Publicar um cliente</h2>
-        <ol className="list-decimal space-y-1 pl-5 text-[var(--grokbott-text-secondary)]">
-          <li>SERVICE_TOKEN no .env — uma vez.</li>
-          <li>Novo ManyTalks Bot → wizard → publicar.</li>
-          <li>No agente, configure Pagamentos se ele for cobrar e publique o catálogo.</li>
-          <li>Editar base / regras → Publicar de novo (sem redeploy).</li>
-        </ol>
-      </Card>
+      {superUser ? (
+        <>
+          <Card className="space-y-2 text-sm">
+            <h2 className="font-display text-lg font-semibold">Escalar / réplicas</h2>
+            <p className="text-[var(--grokbott-text-secondary)]">
+              Passo a passo pós-deploy:{" "}
+              <a href="/settings/scaling" className="underline">
+                Como escalar
+              </a>
+            </p>
+          </Card>
+          <Card className="space-y-2 text-sm">
+            <h2 className="font-display text-lg font-semibold">Publicar um cliente</h2>
+            <ol className="list-decimal space-y-1 pl-5 text-[var(--grokbott-text-secondary)]">
+              <li>SERVICE_TOKEN no .env — uma vez.</li>
+              <li>Novo ManyTalks Bot → wizard → publicar.</li>
+              <li>No agente, configure Pagamentos se ele for cobrar e publique o catálogo.</li>
+              <li>Editar base / regras → Publicar de novo (sem redeploy).</li>
+            </ol>
+          </Card>
+        </>
+      ) : null}
     </div>
   );
 }

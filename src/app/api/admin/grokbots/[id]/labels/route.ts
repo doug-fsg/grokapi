@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { grokbots, grokbotsSecrets } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { createManytalksClient } from "@/lib/manytalks/client";
 import { unwrapLabelTitles } from "@/lib/manytalks/labels";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
@@ -11,9 +11,9 @@ export async function GET(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const db = getDb();
   const [bot] = await db.select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);

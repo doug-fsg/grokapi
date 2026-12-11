@@ -9,7 +9,7 @@ import {
   stageRules,
   dashboards,
 } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { deleteManytalksWebhook } from "@/lib/admin/register-manytalks-webhook";
 import { mergeChecklistAck, type ChecklistAck } from "@/lib/admin/checklist-ack";
 import { normalizeOutboundAuth } from "@/lib/runtime/outbound-forward";
@@ -20,9 +20,9 @@ export async function GET(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const db = getDb();
   const [bot] = await db.select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);
@@ -59,9 +59,9 @@ export async function PATCH(
   req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const body = (await req.json()) as Record<string, unknown>;
   const db = getDb();
   await db
@@ -209,9 +209,9 @@ export async function DELETE(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const db = getDb();
   const [bot] = await db.select().from(grokbots).where(eq(grokbots.id, id)).limit(1);
   if (!bot) return fail("Não encontrado.", 404);

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { issueInvitation } from "@/lib/payments/invitations";
 
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { error } = await adminGuard();
+  const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
   if (error) return error;
   try {
-    return NextResponse.json(await issueInvitation((await ctx.params).id), {
+    return NextResponse.json(await issueInvitation(id), {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (err) {

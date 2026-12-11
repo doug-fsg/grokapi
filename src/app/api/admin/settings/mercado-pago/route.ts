@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { fail, superAdminGuard } from "@/lib/admin/http";
 import { connectMarketplace } from "@/lib/payments/marketplace";
 
 const schema = z.object({
@@ -10,7 +10,7 @@ const schema = z.object({
 });
 
 export async function PUT(req: Request) {
-  const { error } = await adminGuard();
+  const { error } = await superAdminGuard();
   if (error) return error;
   const input = schema.safeParse(await req.json().catch(() => null));
   if (!input.success) return fail("Confira o Client ID, o Client Secret e a assinatura secreta.");

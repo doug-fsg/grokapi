@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { rotateRuntimeToken } from "@/lib/admin/grokbot-service";
 import { compileManifest } from "@/lib/manifest/compile";
 import { buildPasteableGrokBotSetup } from "@/lib/manifest/paste-setup";
@@ -13,9 +13,9 @@ export async function GET(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   const manifest = await compileManifest(id, { includeSecrets: true });
   if (!manifest) return fail("Config incompleta.", 404);
   if (!manifest.manytalks.api_access_token?.trim()) {

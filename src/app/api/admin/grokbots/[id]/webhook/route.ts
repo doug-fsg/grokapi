@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { registerManytalksWebhook } from "@/lib/admin/register-manytalks-webhook";
 
 export async function POST(
   _req: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const { id } = await ctx.params;
+  const { error } = await adminGrokbotGuard(id);
+  if (error) return error;
   try {
     const result = await registerManytalksWebhook(id);
     return NextResponse.json(result);

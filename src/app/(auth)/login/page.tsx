@@ -19,14 +19,20 @@ export default function LoginPage() {
         onSubmit={async (e) => {
           e.preventDefault();
           setError("");
-          const res = await fetch("/api/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email, password }),
-          });
+          let res: Response;
+          try {
+            res = await fetch("/api/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: email.trim(), password }),
+            });
+          } catch {
+            setError("Não foi possível contactar o servidor. Confira se o pnpm dev está rodando.");
+            return;
+          }
+          const j = await res.json().catch(() => ({}));
           if (!res.ok) {
-            const j = await res.json();
-            setError(j.error ?? "Falha no login.");
+            setError(typeof j.error === "string" ? j.error : "Falha no login.");
             return;
           }
           router.push("/");

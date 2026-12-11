@@ -2,15 +2,20 @@ import { and, desc, eq, like, or } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { actionLogs, grokbots } from "@/lib/db/schema";
-import { adminGuard, fail } from "@/lib/admin/http";
+import { adminGuard, adminGrokbotGuard, fail } from "@/lib/admin/http";
+import { filterGrokbotsForSession } from "@/lib/admin/operator-access";
 import { logRowSummary } from "@/lib/logs/summary";
 
 export async function GET(req: Request) {
-  const { error } = await adminGuard();
+  const { session, error } = await adminGuard();
   if (error) return error;
 
   const url = new URL(req.url);
   const grokbotId = url.searchParams.get("grokbotId")?.trim() || "";
+  if (grokbotId) {
+    const access = await adminGrokbotGuard(grokbotId);
+    if (access.error) return access.error;
+  }
   const conversationId = url.searchParams.get("conversationId")?.trim() || "";
   const kind = url.searchParams.get("kind")?.trim() || "";
   const q = url.searchParams.get("q")?.trim() || "";
@@ -57,28 +62,36 @@ export async function GET(req: Request) {
     .orderBy(desc(actionLogs.createdAt))
     .limit(limit);
 
-  const bots = await db
+  const visibleIds = new Set(
+    filterGrokbotsForSession(
+      await db.select().from(grokbots),
+      session.role,
+    ).map((b) => b.id),
+  );
+  const logs = rows
+    .filter((r) => visibleIds.has(r.grokbotId))
+    .map((r) => ({
+      ...r,
+      summary: logRowSummary(r.kind, r.payloadRedacted),
+    }));
+
+  const bots = (await db
     .select({
       id: grokbots.id,
       name: grokbots.name,
       manytalksAccountId: grokbots.manytalksAccountId,
     })
-    .from(grokbots);
-
-  const logs = rows.map((r) => ({
-    ...r,
-    summary: logRowSummary(r.kind, r.payloadRedacted),
-  }));
+    .from(grokbots)).filter((b) => visibleIds.has(b.id));
 
   return NextResponse.json({ logs, bots, limit });
 }
 
 export async function DELETE(req: Request) {
-  const { error } = await adminGuard();
-  if (error) return error;
   const url = new URL(req.url);
   const grokbotId = url.searchParams.get("grokbotId")?.trim();
   if (!grokbotId) return fail("Informe grokbotId para limpar logs.", 400);
+  const { error } = await adminGrokbotGuard(grokbotId);
+  if (error) return error;
   const db = getDb();
   await db.delete(actionLogs).where(eq(actionLogs.grokbotId, grokbotId));
   return NextResponse.json({ ok: true });

@@ -4,10 +4,14 @@ import { jwtVerify } from "jose";
 import { AdminSidebar } from "@/components/admin/sidebar";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { sessionSecret } from "@/lib/env";
-import { ensureAdminOperator } from "@/lib/bootstrap";
+import { ensureOperatorsFromEnv } from "@/lib/bootstrap";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await ensureAdminOperator();
+  try {
+    await ensureOperatorsFromEnv();
+  } catch (err) {
+    console.error("[admin] ensureOperatorsFromEnv:", err);
+  }
   const token = (await cookies()).get("grokbott_admin")?.value;
   if (!token) redirect("/login");
   try {
