@@ -1,5 +1,7 @@
 export type ToolsPolicy = {
   send_reply: boolean;
+  /** Envia imagem, áudio ou PDF (multipart) na conversa atual. */
+  send_media: boolean;
   set_conversation_labels: boolean;
   move_kanban_card: boolean;
   create_contact: boolean;

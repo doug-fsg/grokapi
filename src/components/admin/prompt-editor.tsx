@@ -13,6 +13,7 @@ import {
 
 export type ToolsDraft = {
   send_reply: boolean;
+  send_media: boolean;
   set_conversation_labels: boolean;
   move_kanban_card: boolean;
   create_contact: boolean;
@@ -25,6 +26,11 @@ export type ToolsDraft = {
 
 const TOOLS: { key: keyof ToolsDraft; label: string; hint: string }[] = [
   { key: "send_reply", label: "Responder a mensagem", hint: "Envia o texto no ManyTalks" },
+  {
+    key: "send_media",
+    label: "Enviar imagem/áudio/PDF",
+    hint: "multipart na conversa — URL HTTPS da knowledge",
+  },
   { key: "set_conversation_labels", label: "Aplicar etiquetas", hint: "Marca a conversa" },
   { key: "move_kanban_card", label: "Mover no funil", hint: "Só com funil ligado" },
   { key: "create_contact", label: "Criar contato", hint: "Nunca exclui" },

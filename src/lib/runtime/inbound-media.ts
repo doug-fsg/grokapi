@@ -9,12 +9,29 @@ export function mergeTrustedImageIntoRelayContent(
   content: string,
   inboundMedia?: InboundMediaEnvelope | null,
 ): string {
-  const trusted = inboundMedia?.image_content_trusted?.trim();
-  if (!trusted) return content.trim();
-  const base = content.trim();
-  if (!base) return trusted;
-  if (base.includes(trusted)) return base;
-  return `${base}\n${trusted}`;
+  return mergeTrustedMediaIntoRelayContent(content, inboundMedia);
+}
+
+export function mergeTrustedMediaIntoRelayContent(
+  content: string,
+  inboundMedia?: InboundMediaEnvelope | null,
+): string {
+  const extras = [
+    inboundMedia?.image_content_trusted,
+    inboundMedia?.pdf_content_trusted,
+  ]
+    .map((s) => s?.trim())
+    .filter((s): s is string => Boolean(s));
+  let base = content.trim();
+  for (const extra of extras) {
+    if (!extra) continue;
+    if (!base) {
+      base = extra;
+      continue;
+    }
+    if (!base.includes(extra)) base = `${base}\n${extra}`;
+  }
+  return base;
 }
 
 export type UnsupportedAttachment = {
@@ -27,6 +44,11 @@ export type InboundMediaEnvelope = {
   /** Texto/fatos da imagem — só preenchido se confidence ≥ IMAGE_TRUST_THRESHOLD. */
   image_content_trusted?: string;
   image_confidence?: number;
+  user_sent_pdf?: boolean;
+  /** Texto extraído do PDF (camada de texto; scans vazios não entram). */
+  pdf_content_trusted?: string;
+  pdf_pages?: number;
+  pdf_filename?: string;
   unsupported_attachments?: UnsupportedAttachment[];
   /** Orientação do conector; o runtime deve seguir ao responder. */
   connector_instruction?: string;
@@ -67,6 +89,17 @@ export function buildConnectorInstruction(media: InboundMediaEnvelope): string |
         "Não finja que leu o conteúdo. Responda como atendente: peça educadamente que explique em texto o que precisa, ou envie uma foto nítida / outro formato que você consiga ajudar.",
     );
   }
+  if (media.user_sent_pdf) {
+    if (media.pdf_content_trusted?.trim()) {
+      parts.push(
+        "O cliente enviou PDF. Use apenas `inbound_media.pdf_content_trusted` (também em `manytalks.content`) como fonte factual; não invente cláusulas, valores ou nomes que não estejam no texto extraído.",
+      );
+    } else {
+      parts.push(
+        "O cliente enviou PDF, mas não havia texto extraível (provável scan/imagem). Não finja que leu. Peça educadamente fotos nítidas das páginas ou um PDF com texto selecionável.",
+      );
+    }
+  }
   if (media.user_sent_image) {
     if (media.image_content_trusted?.trim()) {
       parts.push(
@@ -97,15 +130,25 @@ export function mergeInboundMedia(
   const trustedChunks = [prev.image_content_trusted, next.image_content_trusted].filter(
     (s): s is string => Boolean(s?.trim()),
   );
+  const pdfChunks = [prev.pdf_content_trusted, next.pdf_content_trusted].filter(
+    (s): s is string => Boolean(s?.trim()),
+  );
   const confidences = [prev.image_confidence, next.image_confidence].filter(
+    (n): n is number => typeof n === "number",
+  );
+  const pdfPages = [prev.pdf_pages, next.pdf_pages].filter(
     (n): n is number => typeof n === "number",
   );
 
   const merged: InboundMediaEnvelope = {
     user_sent_image: prev.user_sent_image || next.user_sent_image,
+    user_sent_pdf: Boolean(prev.user_sent_pdf || next.user_sent_pdf),
     unsupported_attachments: unsupported.length ? unsupported : undefined,
     image_content_trusted: trustedChunks.length ? trustedChunks.join("\n---\n") : undefined,
     image_confidence: confidences.length ? Math.min(...confidences) : undefined,
+    pdf_content_trusted: pdfChunks.length ? pdfChunks.join("\n---\n") : undefined,
+    pdf_pages: pdfPages.length ? pdfPages.reduce((a, b) => a + b, 0) : undefined,
+    pdf_filename: next.pdf_filename || prev.pdf_filename,
   };
   merged.connector_instruction = buildConnectorInstruction(merged);
   return merged;

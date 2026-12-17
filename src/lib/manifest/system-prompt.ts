@@ -37,6 +37,7 @@ function enabledToolNames(
 ): string[] {
   const names = ["lookup_knowledge"];
   if (tools.send_reply) names.push("send_reply");
+  if (tools.send_media !== false) names.push("send_media");
   if (tools.set_conversation_labels) names.push("set_conversation_labels");
   if (tools.move_kanban_card) names.push("move_kanban_card");
   if (tools.create_contact) names.push("create_contact", "search_contacts");
@@ -59,6 +60,7 @@ export function compileRuntimeSystemLibrary(input: RuntimeSystemInput, toolsUrl:
   const stages = kanbanStagesAllowed(input.kanban);
   const tools = [
     input.tools.send_reply && "send_reply",
+    input.tools.send_media !== false && "send_media",
     input.tools.set_conversation_labels && "set_conversation_labels",
     input.tools.move_kanban_card && "move_kanban_card",
     input.tools.create_contact && "create_contact",
@@ -98,6 +100,7 @@ export function compileRuntimeSystem(input: RuntimeSystemInput): string {
   const stages = kanbanStagesAllowed(input.kanban);
   const tools = [
     input.tools.send_reply && "send_reply",
+    input.tools.send_media !== false && "send_media",
     input.tools.set_conversation_labels && "set_conversation_labels",
     input.tools.move_kanban_card && "move_kanban_card",
     input.tools.create_contact && "create_contact",
@@ -114,6 +117,9 @@ export function compileRuntimeSystem(input: RuntimeSystemInput): string {
   const cookbook = [
     "## Contrato de ações (se o seu runtime tiver tools equivalentes)",
     '1) Responder cliente → send_reply { "content": "texto" }',
+    input.tools.send_media !== false
+      ? '1b) Mídia → send_media { "media_url": "https://…", "content": "legenda opcional" } — só URL HTTPS da knowledge/operador; jpeg/png/webp/gif/ogg/mp3/wav/pdf'
+      : "",
     '2) Etiquetas → set_conversation_labels { "add": [], "remove": [] } (merge; só whitelist)',
     '3) Funil → PATCH .../contacts/{contact_id}/pipeline_positions/{pipeline_id}  body:{ "stage_id": "coluna exata" }',
     input.tools.create_contact
@@ -366,7 +372,7 @@ export function buildLibraryRuntimeReadyPayload(
           },
         },
         conversation_id_required_for:
-          "send_reply, set_conversation_labels, move_kanban_card, assign_conversation",
+          "send_reply, send_media, set_conversation_labels, move_kanban_card, assign_conversation",
       },
       forbidden_env_vars: [
         "MANYTALKS_API_TOKEN",

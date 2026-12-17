@@ -23,13 +23,35 @@ export function toolsFromPolicy(manifest: ManifestV1) {
       type: "function",
       function: {
         name: "send_reply",
-        description: "Publica mensagem ao cliente. content (string). Token ManyTalks já está no servidor.",
+        description: "Publica mensagem de texto ao cliente. content (string). Para imagem/áudio/PDF use send_media.",
         parameters: {
           type: "object",
           properties: {
             content: { type: "string", description: "Texto público na conversa" },
           },
           required: ["content"],
+        },
+      },
+    });
+  }
+  if (p.send_media !== false) {
+    tools.push({
+      type: "function",
+      function: {
+        name: "send_media",
+        description:
+          "Envia imagem, áudio ou PDF na conversa atual. media_url HTTPS pública (catálogo, CDN, knowledge). Legenda opcional em content. Não use data URLs. Tipos: jpeg, png, webp, gif, ogg, mp3, wav, pdf.",
+        parameters: {
+          type: "object",
+          properties: {
+            media_url: {
+              type: "string",
+              description: "URL HTTPS do arquivo (não invente; copie da knowledge ou do operador)",
+            },
+            content: { type: "string", description: "Legenda opcional visível ao cliente" },
+            filename: { type: "string", description: "Nome do arquivo, ex. proposta.pdf" },
+          },
+          required: ["media_url"],
         },
       },
     });

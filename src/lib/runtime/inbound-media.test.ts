@@ -15,13 +15,22 @@ describe("labelUnsupportedFileType", () => {
 });
 
 describe("buildConnectorInstruction", () => {
-  it("instrui pedir texto para PDF", () => {
+  it("instrui pedir texto para anexo não lido", () => {
     const s = buildConnectorInstruction({
       user_sent_image: false,
-      unsupported_attachments: [{ file_type: "file", label_pt: "PDF" }],
+      unsupported_attachments: [{ file_type: "file", label_pt: "vídeo" }],
     });
     assert.ok(s?.includes("não lê automaticamente"));
     assert.ok(s?.includes("Não finja"));
+  });
+
+  it("instrui usar texto extraído do PDF", () => {
+    const s = buildConnectorInstruction({
+      user_sent_image: false,
+      user_sent_pdf: true,
+      pdf_content_trusted: "Cláusula 1",
+    });
+    assert.ok(s?.includes("pdf_content_trusted"));
   });
 
   it("imagem sem confiança não descreve foto", () => {

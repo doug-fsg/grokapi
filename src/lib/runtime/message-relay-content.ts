@@ -14,14 +14,16 @@ import {
   type InboundMediaEnvelope,
   labelUnsupportedFileType,
   mergeInboundMedia,
-  mergeTrustedImageIntoRelayContent,
+  mergeTrustedMediaIntoRelayContent,
 } from "@/lib/runtime/inbound-media";
+import { analyzePdfs } from "@/lib/runtime/pdf-inbound";
 import { contentPreview } from "@/lib/logs/content-preview";
 import { writeActionLog } from "@/lib/logs/write";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
 import {
   isAudioAttachment,
   isImageAttachment,
+  isPdfAttachment,
   isUnsupportedAttachment,
   listWebhookAttachments,
   type WebhookAttachment,
@@ -33,7 +35,7 @@ export type RelayContentResult =
   | {
       ok: true;
       content: string;
-      via: "text" | "manytalks_transcript" | "stt" | "mixed" | "image" | "unsupported" | "attachments";
+      via: "text" | "manytalks_transcript" | "stt" | "mixed" | "image" | "pdf" | "unsupported" | "attachments";
       inbound_media?: InboundMediaEnvelope;
     }
   | { ok: false; reason: string };
@@ -53,6 +55,7 @@ export async function resolveMessageRelayContent(input: {
   const attachments = listWebhookAttachments(input.message, input.webhookRoot);
   const audioAttachments = attachments.filter(isAudioAttachment);
   const imageAttachments = attachments.filter(isImageAttachment);
+  const pdfAttachments = attachments.filter(isPdfAttachment);
   const unsupportedAttachments = attachments.filter(isUnsupportedAttachment);
 
   const token = attachments.length ? await loadManytalksToken(input.grokbotId) : "";
@@ -114,15 +117,29 @@ export async function resolveMessageRelayContent(input: {
       : imageMedia;
   }
 
+  if (pdfAttachments.length) {
+    const pdfMedia = await analyzePdfs({
+      grokbotId: input.grokbotId,
+      conversationId: input.conversationId,
+      pdfs: pdfAttachments,
+      token,
+      base,
+    });
+    inboundMedia = inboundMedia
+      ? mergeInboundMedia(inboundMedia, pdfMedia) ?? pdfMedia
+      : pdfMedia;
+  }
+
   const textChunks = [textPart, ...audioTexts].filter(Boolean);
   let content = textChunks.join("\n");
   if (inboundMedia) {
-    content = mergeTrustedImageIntoRelayContent(content, inboundMedia);
+    content = mergeTrustedMediaIntoRelayContent(content, inboundMedia);
   }
 
   const hasRelay =
     Boolean(content) ||
     Boolean(inboundMedia?.user_sent_image) ||
+    Boolean(inboundMedia?.user_sent_pdf) ||
     Boolean(inboundMedia?.unsupported_attachments?.length);
 
   if (!hasRelay) {
@@ -157,18 +174,21 @@ function pickVia(input: {
   usedStt: boolean;
   usedMt: boolean;
   inboundMedia?: InboundMediaEnvelope;
-}): "text" | "manytalks_transcript" | "stt" | "mixed" | "image" | "unsupported" | "attachments" {
+}): "text" | "manytalks_transcript" | "stt" | "mixed" | "image" | "pdf" | "unsupported" | "attachments" {
   const { inboundMedia } = input;
   const hasUnsupported = Boolean(inboundMedia?.unsupported_attachments?.length);
   const hasImage = inboundMedia?.user_sent_image;
+  const hasPdf = inboundMedia?.user_sent_pdf;
+  const mediaKinds = [hasUnsupported, hasImage, hasPdf].filter(Boolean).length;
   if (input.textPart && input.audioTexts.length) return "mixed";
   if (input.audioTexts.length) {
-    if (hasUnsupported || hasImage) return "attachments";
+    if (mediaKinds) return "attachments";
     return input.usedStt ? "stt" : "manytalks_transcript";
   }
-  if (hasUnsupported && hasImage) return "attachments";
+  if (mediaKinds > 1) return "attachments";
   if (hasUnsupported) return "unsupported";
   if (hasImage) return "image";
+  if (hasPdf) return "pdf";
   return "text";
 }
 

@@ -6,7 +6,7 @@ export const REPLY_OVERDUE_MAX = 3;
 export const REPLY_OVERDUE_BATCH = 50;
 
 export const REPLY_OVERDUE_INSTRUCTION =
-  "Cliente sem resposta ainda. Não é mensagem nova do cliente. Se já enviou send_reply para este manytalks.message_id, ignore. Não envie mensagem ao cliente só por causa deste aviso. Se um agente já respondeu no ManyTalks, ignore.";
+  "Cliente sem resposta ainda. Não é mensagem nova do cliente. Se já enviou send_reply ou send_media para este manytalks.message_id, ignore. Não envie mensagem ao cliente só por causa deste aviso. Se um agente já respondeu no ManyTalks, ignore.";
 
 export type NudgeSchedule = {
   status: "pending" | "exhausted";

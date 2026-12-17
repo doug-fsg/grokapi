@@ -25,6 +25,7 @@ import { defaultManytalksAssigneeId } from "@/lib/manytalks/default-assignee";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { nowIso } from "@/lib/utils";
 import { paymentStatus, sendPaymentCheckout } from "@/lib/payments/checkout";
+import { sendConversationMedia } from "@/lib/runtime/send-media";
 
 function mt(manifest: ManifestV1) {
   return createManytalksClient({
@@ -118,6 +119,36 @@ async function executeToolInner(
       assigneeId: defaultManytalksAssigneeId(),
     });
     return { ok: true };
+  }
+  if (name === "send_media") {
+    if (manifest.tools_policy.send_media === false) {
+      throw new Error("send_media desabilitado no manifest.");
+    }
+    const mediaUrl = String(args.media_url ?? "").trim();
+    if (!mediaUrl) throw new Error("send_media exige media_url HTTPS.");
+    const caption = String(args.content ?? "").trim();
+    const filename = args.filename != null ? String(args.filename) : undefined;
+    const sent = await sendConversationMedia(client, ctx.conversationId, {
+      mediaUrl,
+      content: caption,
+      filename,
+      manytalksToken: manifest.manytalks.api_access_token,
+    });
+    const { resolvePendingTurn } = await import("@/lib/runtime/pending-relay-turn");
+    await resolvePendingTurn(manifest.grokbot.id, String(ctx.conversationId), "send_media", {
+      outbound_preview: contentPreview(caption || sent.filename, 400),
+    });
+    await emitDomainEvent(manifest.grokbot.id, "message_handled", {
+      conversationId: String(ctx.conversationId),
+      via: "send_media",
+    });
+    await rememberConversationContact({
+      grokbotId: manifest.grokbot.id,
+      conversationId: String(ctx.conversationId),
+      contactId: ctx.contactId ?? null,
+      assigneeId: defaultManytalksAssigneeId(),
+    });
+    return sent;
   }
   if (name === "set_conversation_labels") {
     const allowed = new Set(manifest.labels.allowed_titles);

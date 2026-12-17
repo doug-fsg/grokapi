@@ -41,6 +41,7 @@ type Detail = {
 
 const EMPTY_TOOLS: ToolsDraft = {
   send_reply: true,
+  send_media: true,
   set_conversation_labels: true,
   move_kanban_card: false,
   create_contact: true,

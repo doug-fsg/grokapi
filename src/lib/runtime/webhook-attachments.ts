@@ -47,8 +47,16 @@ export function isImageAttachment(att: WebhookAttachment) {
   return contentTypeOf(att).startsWith("image/");
 }
 
+export function isPdfAttachment(att: WebhookAttachment) {
+  const ext = String(att.extension ?? "").toLowerCase();
+  const ct = contentTypeOf(att);
+  if (ct === "application/pdf" || ext === "pdf") return true;
+  const url = String(att.data_url ?? "").toLowerCase();
+  return url.includes(".pdf");
+}
+
 export function isUnsupportedAttachment(att: WebhookAttachment) {
-  if (isAudioAttachment(att) || isImageAttachment(att)) return false;
+  if (isAudioAttachment(att) || isImageAttachment(att) || isPdfAttachment(att)) return false;
   const ft = fileTypeOf(att);
   if (!ft && !att.data_url && !att.extension) return false;
   return true;

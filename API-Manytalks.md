@@ -270,6 +270,7 @@ Query: `before` (id mensagem), `after`, etc., para paginação.
 |-------|--------|
 | `private: true` | Nota interna (não vai ao cliente) |
 | `template_params` | Obrigatório para templates WhatsApp aprovados |
+| Anexos | `multipart/form-data` com campo `attachments[]` (imagem, áudio, PDF). JSON não envia arquivo. |
 
 ### 5.3 Outras ações
 
@@ -623,7 +624,9 @@ O conector ManyTalks Bot usa `transcribed_text` quando existe; senão transcreve
 ### 9.4 Imagem e outros anexos
 
 - **Imagem** (`file_type: image`): `manytalks.inbound_media.user_sent_image = true`. Conteúdo factual da foto só em `image_content_trusted` se a visão xAI reportar confiança **≥ 0,98**; o mesmo texto é **replicado em `manytalks.content`** quando não há legenda (compatibilidade). Senão o Grok recebe instrução para pedir foto mais nítida ou texto. Sucesso de visão: log `image:analyze_ok`; falha: `image:analyze_failed`. Modelo default: `grok-4-1-fast-non-reasoning` (`XAI_VISION_MODEL`).
-- **PDF, vídeo, documento, etc.**: listados em `unsupported_attachments`; `connector_instruction` manda o agente pedir explicação em texto ou outro formato — não finja leitura do arquivo.
+- **PDF** (`file_type: file` + `extension: pdf`): o conector baixa o anexo e extrai texto (`unpdf`). Texto entra em `pdf_content_trusted` e em `manytalks.content`. Scan sem camada de texto: pede foto das páginas. Falha de download: `unsupported_attachments`. Logs: `pdf:extract_ok` / `pdf:extract_empty` / `pdf:extract_failed`.
+- **Vídeo e outros documentos**: listados em `unsupported_attachments`; `connector_instruction` manda o agente pedir explicação em texto ou outro formato — não finja leitura do arquivo.
+- **Outbound:** tool `send_media` (`media_url` HTTPS + legenda opcional). O servidor baixa o arquivo e faz `POST .../messages` multipart (`attachments[]`). Tipos: jpeg/png/webp/gif, ogg/mp3/wav, PDF.
 
 ---
 

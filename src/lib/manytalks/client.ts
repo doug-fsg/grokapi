@@ -61,6 +61,40 @@ async function mtFetch<T>(
   throw lastErr ?? new Error("ManyTalks: falha desconhecida");
 }
 
+async function mtFetchForm<T>(client: MtClient, path: string, form: FormData, timeoutMs = 60_000): Promise<T> {
+  const url = `${client.base}/api/v1/accounts/${client.accountId}${path}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        api_access_token: client.token,
+        Accept: "application/json",
+      },
+      body: form,
+      signal: ctrl.signal,
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(`ManyTalks timeout após ${Math.round(timeoutMs / 1000)}s`);
+    }
+    throw err;
+  }
+  clearTimeout(timer);
+  const text = await res.text();
+  let json: unknown = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = { raw: text };
+  }
+  if (res.ok) return json as T;
+  throw new Error(`ManyTalks ${res.status}: ${formatManytalksError(json, text, res.statusText)}`);
+}
+
 function formatManytalksError(json: unknown, text: string, statusText: string) {
   if (json && typeof json === "object") {
     const o = json as Record<string, unknown>;
@@ -147,6 +181,20 @@ export function createManytalksClient(opts: MtClient) {
         private: false,
         content_type: "text",
       });
+    },
+    sendMessageWithAttachment(
+      displayId: string | number,
+      input: { content: string; filename: string; bytes: Uint8Array; mime: string },
+    ) {
+      const form = new FormData();
+      form.append("content", input.content ?? "");
+      form.append("message_type", "outgoing");
+      form.append("private", "false");
+      const blob = new Blob([Buffer.from(input.bytes)], {
+        type: input.mime || "application/octet-stream",
+      });
+      form.append("attachments[]", blob, input.filename);
+      return mtFetchForm(opts, `/conversations/${displayId}/messages`, form);
     },
     toggleConversationStatus(
       displayId: string | number,

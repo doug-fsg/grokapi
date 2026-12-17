@@ -12,6 +12,7 @@ describe("toolRequiresConversationId", () => {
 
   it("reply e CRM exigem conversa", () => {
     assert.equal(toolRequiresConversationId("send_reply"), true);
+    assert.equal(toolRequiresConversationId("send_media"), true);
     assert.equal(toolRequiresConversationId("assign_conversation"), true);
   });
 });

@@ -8,6 +8,7 @@ import { defaultManytalksAssigneeId } from "@/lib/manytalks/default-assignee";
 
 export const defaultToolsPolicy: ToolsPolicy = {
   send_reply: true,
+  send_media: true,
   set_conversation_labels: true,
   move_kanban_card: false,
   create_contact: true,

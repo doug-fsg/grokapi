@@ -49,6 +49,9 @@ export function logRowSummary(kind: string, payloadRedacted: string): string {
   if (kind.startsWith("tool:send_reply")) {
     return outbound ? `Enviou ao cliente: «${outbound}»` : "send_reply OK";
   }
+  if (kind.startsWith("tool:send_media")) {
+    return outbound ? `Enviou mídia: «${outbound}»` : "send_media OK";
+  }
   if (kind.startsWith("tool:")) {
     const name = kind.slice("tool:".length);
     return `Tool ${name}`;

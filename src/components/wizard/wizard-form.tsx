@@ -190,6 +190,7 @@ export function WizardForm() {
                 },
             toolsPolicy: {
               send_reply: true,
+              send_media: true,
               set_conversation_labels: true,
               move_kanban_card: Boolean(kanbanEnabled && pipelineId),
             },
