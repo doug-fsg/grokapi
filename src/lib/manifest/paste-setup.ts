@@ -80,11 +80,11 @@ Para falar com alguém sem conversa aberta: **start_conversation** (1 chamada �
 | message_created | GET /manifest se ainda não carregou nesta sessão; responda com POST /tools |
 | reply_overdue | Não é mensagem nova. Se já houve send_reply deste manytalks.message_id (ou um agente já respondeu), ignore. Não fale com o cliente só por este aviso |
 | manifest_published | GET /manifest de novo |
-| crm_followup_instruction | Guarde a \`instruction\`. Use update_lead e log_lead_action; leia \`lead\` em cada message_created |
+| crm_followup_instruction | Guarde a \`instruction\`. Leia \`lead\`; grave CRM só se \`crm_sync_recommended\` ou mudança importante |
 | crm_routine_reminder_instruction | Crie rotina/lembrete NATIVO no painel da rotina; regra pós-reply; confirme no chat do operador |
 | integration_test | Responda no chat: só **✅** se \`ok:true\`, ou **❌** + passo falho. Asaas sem chave não conta como falha (\`probes\` skipped). Não use tools |
 
-Follow-up: leia \`lead\` no envelope; grave com update_lead e log_lead_action. Preços de ofertas pagas só via tools de pagamento do manifest.
+Follow-up: leia \`lead\` (crm_sync_recommended); não grave CRM em todo turno. Preços de ofertas pagas só via tools de pagamento do manifest.
 
 Envelope útil: \`manytalks.conversation_id\`, \`manytalks.content\`, \`manytalks.contact_id\`, \`labels\`, \`lead\` (CRM), \`manytalks.inbound_media\` (quando houver).
 

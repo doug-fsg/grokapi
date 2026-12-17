@@ -6,14 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { CrmActionRow } from "@/lib/crm/store";
 import type { CrmLeadSnapshot } from "@/lib/crm/types";
+import { formatLogInstant } from "@/lib/datetime/br";
 
 type View = "leads" | "actions";
 
-function fmt(iso: string | null | undefined) {
+function fmtInstant(iso: string | null | undefined) {
   if (!iso) return "—";
-  const d = iso.slice(0, 10).split("-");
-  if (d.length === 3) return `${d[2]}/${d[1]}/${d[0]}`;
-  return iso.slice(0, 10);
+  return formatLogInstant(iso).label;
 }
 
 export function FollowupCrmPage({ grokbotId }: { grokbotId: string }) {
@@ -108,19 +107,19 @@ export function FollowupCrmPage({ grokbotId }: { grokbotId: string }) {
                   {[
                     "ID",
                     "Nome",
+                    "Data 1º contato",
+                    "Última interação",
+                    "Tentativas follow-up",
+                    "Próximo follow-up",
+                    "Status",
+                    "Temperatura",
+                    "Conversation ID",
+                    "Contact ID",
                     "WhatsApp",
                     "Confiança",
                     "Ramo",
                     "Cidade",
                     "Tipo",
-                    "Status",
-                    "Temperatura",
-                    "1º contato",
-                    "Conversation ID",
-                    "Contact ID",
-                    "Tent. follow-up",
-                    "Próx. follow-up",
-                    "Última interação",
                     "Resumo / Observações",
                   ].map((h) => (
                     <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">
@@ -148,19 +147,25 @@ export function FollowupCrmPage({ grokbotId }: { grokbotId: string }) {
                   <tr key={l.id} className="border-b border-border/60 align-top">
                     <td className="px-3 py-2 font-mono text-[10px]">{l.id.slice(0, 8)}</td>
                     <td className="px-3 py-2">{l.name ?? "—"}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[10px]">
+                      {fmtInstant(l.first_contact_at)}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[10px]">
+                      {fmtInstant(l.last_interaction_at)}
+                    </td>
+                    <td className="px-3 py-2 text-center tabular-nums">{l.followup_attempts}</td>
+                    <td className="px-3 py-2 whitespace-nowrap font-mono text-[10px]">
+                      {fmtInstant(l.next_followup_at)}
+                    </td>
+                    <td className="px-3 py-2">{l.status ?? "—"}</td>
+                    <td className="px-3 py-2">{l.temperature ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono">{l.conversation_id}</td>
+                    <td className="px-3 py-2">{l.contact_id ?? "—"}</td>
                     <td className="px-3 py-2">{l.whatsapp ?? "—"}</td>
                     <td className="px-3 py-2">{l.confidence ?? "—"}</td>
                     <td className="px-3 py-2">{l.branch ?? "—"}</td>
                     <td className="px-3 py-2">{l.city ?? "—"}</td>
                     <td className="px-3 py-2">{l.lead_type ?? "—"}</td>
-                    <td className="px-3 py-2">{l.status ?? "—"}</td>
-                    <td className="px-3 py-2">{l.temperature ?? "—"}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{fmt(l.first_contact_at)}</td>
-                    <td className="px-3 py-2 font-mono">{l.conversation_id}</td>
-                    <td className="px-3 py-2">{l.contact_id ?? "—"}</td>
-                    <td className="px-3 py-2 text-center">{l.followup_attempts}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{fmt(l.next_followup_at)}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{fmt(l.last_interaction_at)}</td>
                     <td className="max-w-xs px-3 py-2 text-[11px] leading-relaxed">{l.summary_notes ?? "—"}</td>
                   </tr>
                 ))}

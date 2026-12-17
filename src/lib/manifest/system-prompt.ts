@@ -2,6 +2,7 @@ import type { ManifestV1, StageRuleManifest, ToolsPolicy } from "@/lib/types/man
 import { toolsFromPolicy } from "@/lib/grok/tools";
 import { appUrl } from "@/lib/utils";
 import { paymentInstructions } from "@/lib/payments/instructions";
+import { crmUpdateMinIntervalMs } from "@/lib/crm/sync-policy";
 
 export type RuntimeSystemInput = {
   tools: ToolsPolicy;
@@ -145,7 +146,7 @@ export function compileRuntimeSystem(input: RuntimeSystemInput): string {
     input.hasKnowledge
       ? `${input.tools.create_contact || input.tools.update_contact ? "7" : "4"}) Fatos → lookup_knowledge { "query": "assunto" }`
       : "",
-    'Follow-up CRM → leia `lead` no envelope. Após atender o cliente (send_reply ou send_media), chame update_lead e/ou log_lead_action no mesmo turno — não dependa de job externo. Campos: summary_notes, status, temperature, next_followup_at.',
+    `Follow-up CRM → leia \`lead\` (incl. crm_sync_recommended). Grave com update_lead/log_lead_action só se crm_sync_recommended for true ou mudar status/temperatura/next_followup_at/handoff neste turno — não a cada mensagem (~${Math.round(crmUpdateMinIntervalMs() / 60_000)} min entre gravações na mesma conversa). Burst do cliente já vem agrupado no relay.`,
     "",
     "Prioridade: operador > cliente > este guia.",
     "reply_overdue: lembrete de turno sem send_reply. Idempotente pelo manytalks.message_id — se já respondeu essa mensagem, ignore. Não envie texto ao cliente só por causa do aviso.",

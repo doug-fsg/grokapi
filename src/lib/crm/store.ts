@@ -7,6 +7,7 @@ import type {
   LogLeadActionInput,
   UpdateLeadInput,
 } from "@/lib/crm/types";
+import { crmLeadStale, crmSyncRecommended } from "@/lib/crm/sync-policy";
 
 export function crmForBot(grokbotId: string) {
   const botId = grokbotId.trim();
@@ -62,14 +63,20 @@ function toSnapshot(row: typeof crmLeads.$inferSelect): CrmLeadSnapshot {
   };
 }
 
-export function crmLeadStale(row: {
-  lastMessageAt: string | null;
-  crmUpdatedAt: string | null;
-  lastMessageFrom: string | null;
-}): boolean {
-  if (row.lastMessageFrom !== "client" || !row.lastMessageAt) return false;
-  if (!row.crmUpdatedAt) return true;
-  return row.crmUpdatedAt < row.lastMessageAt;
+export { crmLeadStale, crmSyncRecommended } from "@/lib/crm/sync-policy";
+
+function snapshotFromRow(row: typeof crmLeads.$inferSelect): CrmLeadSnapshot {
+  const staleInput = {
+    lastMessageAt: row.lastMessageAt,
+    crmUpdatedAt: row.crmUpdatedAt,
+    lastMessageFrom: row.lastMessageFrom,
+    summaryNotes: row.summaryNotes,
+  };
+  return {
+    ...toSnapshot(row),
+    crm_stale: crmLeadStale(staleInput),
+    crm_sync_recommended: crmSyncRecommended(staleInput),
+  };
 }
 
 async function ensureLead(
@@ -150,7 +157,7 @@ async function loadByConversation(
     .from(crmLeads)
     .where(and(eq(crmLeads.grokbotId, grokbotId), eq(crmLeads.conversationId, conv)))
     .limit(1);
-  return row ? toSnapshot(row) : null;
+  return row ? snapshotFromRow(row) : null;
 }
 
 async function loadLeadRow(grokbotId: string, conversationId: string) {
@@ -296,10 +303,9 @@ export async function listLeadsGlobal(input: {
     .limit(limit)
     .offset(offset);
   const items = rows.map((r) => ({
-    ...toSnapshot(r.lead),
+    ...snapshotFromRow(r.lead),
     grokbot_id: r.lead.grokbotId,
     bot_name: r.botName,
-    crm_stale: crmLeadStale(r.lead),
   }));
   return { total, items };
 }

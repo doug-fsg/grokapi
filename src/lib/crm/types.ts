@@ -21,6 +21,8 @@ export type CrmLeadSnapshot = {
   bot_name?: string | null;
   /** Cliente falou e CRM ainda não foi gravado após a mensagem. */
   crm_stale?: boolean;
+  /** Plataforma sugere gravar CRM neste turno (respeita intervalo mínimo entre atualizações). */
+  crm_sync_recommended?: boolean;
 };
 
 export type UpdateLeadInput = {

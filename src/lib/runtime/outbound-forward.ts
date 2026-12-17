@@ -45,6 +45,8 @@ export type OutboundEnvelope = {
     next_followup_at: string | null;
     last_interaction_at: string;
     summary_notes: string | null;
+    crm_stale?: boolean;
+    crm_sync_recommended?: boolean;
   } | null;
   received_at: string;
 };

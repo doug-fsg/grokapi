@@ -10,9 +10,63 @@ import { Button } from "@/components/ui/button";
 
 type CrmView = "leads" | "actions";
 
-function fmtDay(iso: string | null | undefined) {
-  if (!iso) return "—";
-  return formatLogInstant(iso).label.split(" ")[0] ?? "—";
+const LEAD_COLUMNS = [
+  "Bot",
+  "Nome",
+  "Data 1º contato",
+  "Última interação",
+  "Tentativas follow-up",
+  "Próximo follow-up",
+  "Status",
+  "Temperatura",
+  "Conversation ID",
+  "Contact ID",
+  "ID",
+  "WhatsApp",
+  "Confiança",
+  "Ramo",
+  "Cidade",
+  "Tipo",
+  "CRM",
+  "Resumo / Observações",
+] as const;
+
+const LEAD_COL_COUNT = LEAD_COLUMNS.length;
+
+function fmtInstantCell(iso: string | null | undefined) {
+  if (!iso) return { value: "—", title: undefined as string | undefined };
+  const f = formatLogInstant(iso);
+  return { value: f.label, title: f.title };
+}
+
+function CrmTimingStrip({ lead }: { lead: CrmLeadSnapshot }) {
+  const first = fmtInstantCell(lead.first_contact_at);
+  const last = fmtInstantCell(lead.last_interaction_at);
+  const next = fmtInstantCell(lead.next_followup_at);
+  const items = [
+    { heading: "Data 1º contato", ...first },
+    { heading: "Última interação", ...last },
+    { heading: "Tentativas follow-up", value: String(lead.followup_attempts), title: undefined },
+    { heading: "Próximo follow-up", ...next },
+  ];
+
+  return (
+    <div className="grid grid-cols-2 gap-3 border-b border-[var(--grokbott-hairline)]/80 bg-[var(--grokbott-surface-2)]/60 px-4 py-3 sm:grid-cols-4">
+      {items.map((item) => (
+        <div key={item.heading} className="min-w-0">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--grokbott-text-secondary)]">
+            {item.heading}
+          </p>
+          <p
+            className="mt-0.5 truncate font-mono text-[11px] text-[var(--grokbott-text-primary)] tabular-nums"
+            title={item.title}
+          >
+            {item.value}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 export function LogsCrmPanel({
@@ -88,71 +142,121 @@ export function LogsCrmPanel({
           Follow-up CRM
         </div>
         <div className="max-h-[62vh] overflow-auto">
+          {view === "leads" && !loading && leads[0] && (conversationId || leads.length === 1) ? (
+            <CrmTimingStrip lead={leads[0]} />
+          ) : null}
           {view === "leads" ? (
-            <table className="w-full min-w-[900px] text-left text-xs">
+            <table className="w-full min-w-[1680px] text-left text-xs">
               <thead className="sticky top-0 z-10 logs-panel-head text-[var(--grokbott-text-secondary)]">
                 <tr>
-                  {["Bot", "Nome", "Status", "Temp.", "Conversa", "Próx. F/U", "CRM", "Resumo"].map(
-                    (h) => (
-                      <th key={h} className="px-3 py-2.5 font-medium">
-                        {h}
-                      </th>
-                    ),
-                  )}
+                  {LEAD_COLUMNS.map((h) => (
+                    <th key={h} className="px-3 py-2.5 font-medium whitespace-nowrap">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {loading && !leads.length ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-10 text-center text-[var(--grokbott-text-secondary)]">
+                    <td
+                      colSpan={LEAD_COL_COUNT}
+                      className="px-3 py-10 text-center text-[var(--grokbott-text-secondary)]"
+                    >
                       Carregando…
                     </td>
                   </tr>
                 ) : null}
                 {!loading && !leads.length ? (
                   <tr>
-                    <td colSpan={8} className="px-3 py-10 text-center text-[var(--grokbott-text-secondary)]">
+                    <td
+                      colSpan={LEAD_COL_COUNT}
+                      className="px-3 py-10 text-center text-[var(--grokbott-text-secondary)]"
+                    >
                       Nenhum lead. Mensagens relay criam linhas automaticamente.
                     </td>
                   </tr>
                 ) : null}
-                {leads.map((l) => (
-                  <tr
-                    key={l.id}
-                    className="logs-table-row border-t border-[var(--grokbott-hairline)]/80 align-top"
-                  >
-                    <td className="px-3 py-2">
-                      {l.grokbot_id ? (
-                        <Link href={`/grokbots/${l.grokbot_id}`} className="hover:underline">
-                          {l.bot_name ?? l.grokbot_id.slice(0, 6)}
-                        </Link>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-3 py-2">{l.name ?? "—"}</td>
-                    <td className="px-3 py-2 text-[var(--grokbott-text-secondary)]">{l.status ?? "—"}</td>
-                    <td className="px-3 py-2">{l.temperature ?? "—"}</td>
-                    <td className="px-3 py-2 font-mono">{l.conversation_id}</td>
-                    <td className="px-3 py-2 whitespace-nowrap">{fmtDay(l.next_followup_at)}</td>
-                    <td className="px-3 py-2">
-                      {l.crm_stale ? (
-                        <span
-                          className="inline-flex items-center gap-1 text-[rgb(var(--amber-11))]"
-                          title="Cliente falou; CRM não gravado após a mensagem"
-                        >
-                          <span className="size-1.5 rounded-full bg-[rgb(var(--amber-9))]" />
-                          Pendente
-                        </span>
-                      ) : (
-                        <span className="text-[var(--grokbott-text-secondary)]">Ok</span>
-                      )}
-                    </td>
-                    <td className="max-w-[220px] truncate px-3 py-2 text-[11px] leading-relaxed text-[var(--grokbott-text-secondary)]">
-                      {l.summary_notes ?? "—"}
-                    </td>
-                  </tr>
-                ))}
+                {leads.map((l) => {
+                  const first = fmtInstantCell(l.first_contact_at);
+                  const last = fmtInstantCell(l.last_interaction_at);
+                  const nextFu = fmtInstantCell(l.next_followup_at);
+                  return (
+                    <tr
+                      key={l.id}
+                      className="logs-table-row border-t border-[var(--grokbott-hairline)]/80 align-top"
+                    >
+                      <td className="px-3 py-2">
+                        {l.grokbot_id ? (
+                          <Link href={`/grokbots/${l.grokbot_id}`} className="hover:underline">
+                            {l.bot_name ?? l.grokbot_id.slice(0, 6)}
+                          </Link>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="px-3 py-2">{l.name ?? "—"}</td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 font-mono text-[10px]"
+                        title={first.title}
+                      >
+                        {first.value}
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 font-mono text-[10px]"
+                        title={last.title}
+                      >
+                        {last.value}
+                      </td>
+                      <td className="px-3 py-2 text-center tabular-nums">{l.followup_attempts}</td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 font-mono text-[10px]"
+                        title={nextFu.title}
+                      >
+                        {nextFu.value}
+                      </td>
+                      <td className="px-3 py-2">{l.status ?? "—"}</td>
+                      <td className="px-3 py-2">{l.temperature ?? "—"}</td>
+                      <td className="px-3 py-2 font-mono">{l.conversation_id}</td>
+                      <td className="px-3 py-2">{l.contact_id ?? "—"}</td>
+                      <td className="px-3 py-2 font-mono text-[10px]" title={l.id}>
+                        {l.id.slice(0, 8)}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">{l.whatsapp ?? "—"}</td>
+                      <td className="px-3 py-2">{l.confidence ?? "—"}</td>
+                      <td className="px-3 py-2">{l.branch ?? "—"}</td>
+                      <td className="px-3 py-2">{l.city ?? "—"}</td>
+                      <td className="px-3 py-2">{l.lead_type ?? "—"}</td>
+                      <td className="px-3 py-2">
+                        {l.crm_sync_recommended ? (
+                          <span
+                            className="inline-flex items-center gap-1 text-[rgb(var(--amber-11))]"
+                            title={
+                              l.crm_stale
+                                ? "Hora de sincronizar CRM (intervalo mínimo respeitado)"
+                                : "Sincronizar CRM"
+                            }
+                          >
+                            <span className="size-1.5 rounded-full bg-[rgb(var(--amber-9))]" />
+                            Pendente
+                          </span>
+                        ) : l.crm_stale ? (
+                          <span
+                            className="text-[var(--grokbott-text-secondary)]"
+                            title="Aguardando intervalo antes de pedir gravação ao Grok"
+                          >
+                            Aguardando
+                          </span>
+                        ) : (
+                          <span className="text-[var(--grokbott-text-secondary)]">Ok</span>
+                        )}
+                      </td>
+                      <td className="max-w-xs px-3 py-2 text-[11px] leading-relaxed text-[var(--grokbott-text-secondary)]">
+                        {l.summary_notes ?? "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           ) : (
