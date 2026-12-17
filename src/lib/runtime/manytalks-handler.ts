@@ -15,6 +15,7 @@ import { bufferClientRelayForward } from "@/lib/runtime/relay-coalesce";
 import { completeRelayForward } from "@/lib/runtime/relay-forward-complete";
 import { relayCoalesceEnabled } from "@/lib/runtime/relay-coalesce-config";
 import { nowIso } from "@/lib/utils";
+import { crmForBot } from "@/lib/crm/store";
 import { rememberConversationContact } from "@/lib/runtime/remember-contact";
 import { pickAssigneeName, pickKanbanStage } from "@/lib/patterns/listing";
 import type { ManifestV1 } from "@/lib/types/manifest";
@@ -314,6 +315,14 @@ async function relayMessageCreated(
     assigneeId: assigneeAfter,
   };
 
+  const crm = crmForBot(manifest.grokbot.id);
+  const relayLead = await crm.prepareForEnvelope({
+    conversationId,
+    contactId,
+    contactName: contactNameResolved,
+    from: digest.from,
+  });
+
   if (digest.from === "client" && relayCoalesceEnabled()) {
     const buffered = await bufferClientRelayForward({
       grokbotId: manifest.grokbot.id,
@@ -360,6 +369,7 @@ async function relayMessageCreated(
       ...(relayContent.inbound_media ? { inbound_media: relayContent.inbound_media } : {}),
     },
     labels: labelsFromBody,
+    lead: relayLead,
     received_at: nowIso(),
   };
   const fwd = await completeRelayForward({

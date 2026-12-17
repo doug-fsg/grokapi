@@ -359,6 +359,68 @@ export const relayCoalesceBuffers = sqliteTable(
   (t) => [index("relay_coalesce_flush_idx").on(t.flushAt)],
 );
 
+/** Lead CRM por conversa (follow-up / contexto comercial). */
+export const crmLeads = sqliteTable(
+  "crm_leads",
+  {
+    id: text("id").primaryKey(),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    name: text("name"),
+    whatsapp: text("whatsapp"),
+    confidence: text("confidence"),
+    branch: text("branch"),
+    city: text("city"),
+    leadType: text("lead_type"),
+    status: text("status"),
+    temperature: text("temperature"),
+    firstContactAt: text("first_contact_at").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    contactId: integer("contact_id"),
+    followupAttempts: integer("followup_attempts").notNull().default(0),
+    nextFollowupAt: text("next_followup_at"),
+    lastInteractionAt: text("last_interaction_at").notNull(),
+    lastMessageAt: text("last_message_at"),
+    lastMessageFrom: text("last_message_from"),
+    crmUpdatedAt: text("crm_updated_at"),
+    summaryNotes: text("summary_notes"),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("crm_leads_bot_conv_uniq").on(t.grokbotId, t.conversationId),
+    index("crm_leads_bot_contact_idx").on(t.grokbotId, t.contactId),
+    index("crm_leads_bot_next_followup_idx").on(t.grokbotId, t.nextFollowupAt),
+  ],
+);
+
+export const crmLeadActions = sqliteTable(
+  "crm_lead_actions",
+  {
+    id: text("id").primaryKey(),
+    grokbotId: text("grokbot_id")
+      .notNull()
+      .references(() => grokbots.id, { onDelete: "cascade" }),
+    leadId: text("lead_id")
+      .notNull()
+      .references(() => crmLeads.id, { onDelete: "cascade" }),
+    actionAt: text("action_at").notNull(),
+    tipo: text("tipo").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    leadName: text("lead_name"),
+    initiatedBy: text("initiated_by").notNull(),
+    whatDone: text("what_done").notNull(),
+    outcome: text("outcome"),
+    nextStep: text("next_step"),
+    markersJson: text("markers_json").notNull().default("[]"),
+  },
+  (t) => [
+    index("crm_lead_actions_bot_at_idx").on(t.grokbotId, t.actionAt),
+    index("crm_lead_actions_lead_idx").on(t.leadId, t.actionAt),
+  ],
+);
+
 /** Turno encaminhado ao Grok ainda sem resposta na conversa (reply_overdue). */
 export const pendingRelayTurns = sqliteTable(
   "pending_relay_turns",

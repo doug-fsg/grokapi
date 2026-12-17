@@ -37,6 +37,13 @@ export async function GET(req: Request) {
       conditions.push(
         or(eq(actionLogs.kind, "turn:resolved"), like(actionLogs.kind, "tool:send_reply")),
       );
+    else if (kind === "crm")
+      conditions.push(
+        or(
+          eq(actionLogs.kind, "tool:update_lead"),
+          eq(actionLogs.kind, "tool:log_lead_action"),
+        ),
+      );
     else conditions.push(eq(actionLogs.kind, kind));
   }
   if (q) {

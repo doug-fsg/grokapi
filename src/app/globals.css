@@ -190,3 +190,150 @@ body {
 .tabular-nums {
   font-variant-numeric: tabular-nums slashed-zero;
 }
+
+/* —— Logs / observabilidade (admin) —— */
+.logs-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100vh - 3.5rem);
+  margin: -0.25rem -1.5rem 0;
+  padding: 1.25rem 1.5rem 2rem;
+  background:
+    radial-gradient(
+      ellipse 90% 55% at 100% -5%,
+      color-mix(in srgb, var(--grokbott-accent-dusk) 22%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse 70% 45% at -5% 105%,
+      rgb(var(--blue-3) / 0.45),
+      transparent 52%
+    ),
+    var(--grokbott-canvas);
+}
+
+.logs-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+.logs-hero {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--grokbott-hairline) 85%, var(--grokbott-accent-dusk));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--grokbott-surface-1) 92%, var(--grokbott-accent-dusk)) 0%,
+    var(--grokbott-surface-1) 55%,
+    color-mix(in srgb, var(--grokbott-surface-2) 80%, rgb(var(--blue-3))) 100%
+  );
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--grokbott-text-primary) 6%, transparent),
+    0 16px 48px -28px color-mix(in srgb, var(--grokbott-accent-dusk) 45%, transparent);
+}
+
+.logs-stat {
+  border-radius: 10px;
+  border: 1px solid var(--grokbott-hairline);
+  background: color-mix(in srgb, var(--grokbott-surface-2) 88%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
+}
+
+[data-grokbott-theme="dark"] .logs-stat {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 4%, transparent);
+}
+
+.logs-panel {
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--grokbott-hairline);
+  background: var(--grokbott-surface-1);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--grokbott-text-primary) 5%, transparent),
+    0 12px 40px -24px color-mix(in srgb, rgb(var(--blue-11)) 22%, transparent);
+}
+
+.logs-panel-head {
+  border-bottom: 1px solid var(--grokbott-hairline);
+  background: color-mix(in srgb, var(--grokbott-surface-2) 70%, var(--grokbott-surface-1));
+}
+
+.logs-filter-rail {
+  border-radius: 12px;
+  border: 1px solid var(--grokbott-hairline);
+  background: var(--grokbott-surface-2);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 5%, transparent);
+}
+
+.logs-segment {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--grokbott-hairline);
+  background: color-mix(in srgb, var(--grokbott-surface-2) 75%, var(--grokbott-canvas));
+}
+
+.logs-segment-btn {
+  border-radius: 8px;
+  padding: 0.4rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.logs-segment-btn[data-active="true"] {
+  color: var(--grokbott-text-primary);
+  background: var(--grokbott-surface-1);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, rgb(var(--blue-11)) 12%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--grokbott-accent-dusk) 35%, transparent);
+}
+
+.logs-segment-btn[data-active="false"] {
+  color: var(--grokbott-text-secondary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .logs-segment-btn[data-active="false"]:hover {
+    color: var(--grokbott-text-primary);
+    background: color-mix(in srgb, var(--grokbott-surface-3) 50%, transparent);
+  }
+
+  .logs-table-row:hover {
+    background: color-mix(in srgb, var(--grokbott-accent-dusk) 8%, var(--grokbott-surface-2));
+  }
+}
+
+.logs-table-row[data-selected="true"] {
+  background: color-mix(in srgb, var(--grokbott-accent-dusk) 14%, var(--grokbott-surface-2));
+  box-shadow: inset 3px 0 0 var(--grokbott-accent-sunset);
+}
+
+.logs-detail {
+  border-radius: 14px;
+  border: 1px solid var(--grokbott-hairline);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--grokbott-surface-2) 55%, var(--grokbott-surface-1)),
+    var(--grokbott-surface-1)
+  );
+  box-shadow: 0 8px 32px -20px color-mix(in srgb, rgb(var(--blue-11)) 18%, transparent);
+}
+
+.logs-pending {
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, rgb(var(--amber-6)) 55%, var(--grokbott-hairline));
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, rgb(var(--amber-3)) 35%, var(--grokbott-surface-2)),
+    var(--grokbott-surface-2)
+  );
+}

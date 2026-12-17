@@ -65,6 +65,49 @@ export async function notifyManifestPublished(grokbotId: string) {
   });
 }
 
+export async function notifyCrmFollowupInstruction(grokbotId: string) {
+  const { CRM_FOLLOWUP_INSTRUCTION } = await import("@/lib/crm/relay-instruction");
+  const outbound = await getOutboundWebhook(grokbotId);
+  if (!outbound?.url || !outbound.authValue) {
+    throw new Error("Configure URL e chave do webhook de respostas antes de reenviar.");
+  }
+  const sent = await notifyOutboundIfConfigured(grokbotId, "crm_followup_instruction", {
+    instruction: CRM_FOLLOWUP_INSTRUCTION,
+    tools: ["update_lead", "log_lead_action"],
+    remember: true,
+    operator_chat: {
+      required: true,
+      hint: "Confirme em uma linha que passou a ler `lead` e usar update_lead / log_lead_action.",
+    },
+  });
+  if (!sent.sent || !sent.relay?.ok) {
+    throw new Error(sent.relay?.error || "Falha ao enviar a instrução ao Grok.");
+  }
+  return sent;
+}
+
+/** Pede ao Grok que crie rotina/lembrete nativo para CRM (Reenviar no admin). */
+export async function notifyCrmRoutineReminderInstruction(grokbotId: string) {
+  const { CRM_ROUTINE_REMINDER_INSTRUCTION } = await import("@/lib/crm/relay-instruction");
+  const outbound = await getOutboundWebhook(grokbotId);
+  if (!outbound?.url || !outbound.authValue) {
+    throw new Error("Configure URL e chave do webhook de respostas antes de reenviar.");
+  }
+  const sent = await notifyOutboundIfConfigured(grokbotId, "crm_routine_reminder_instruction", {
+    instruction: CRM_ROUTINE_REMINDER_INSTRUCTION,
+    tools: ["update_lead", "log_lead_action"],
+    remember: true,
+    operator_chat: {
+      required: true,
+      hint: "Descreva a rotina/lembrete nativo que você configurou e confirme a regra pós-send_reply.",
+    },
+  });
+  if (!sent.sent || !sent.relay?.ok) {
+    throw new Error(sent.relay?.error || "Falha ao enviar a instrução ao Grok.");
+  }
+  return sent;
+}
+
 /**
  * Probes read-only + E2E ManyTalks + notifica Grok (integration_test).
  * Grok deve responder no chat do operador com ✅ ou ❌.

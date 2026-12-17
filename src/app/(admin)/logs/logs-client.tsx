@@ -1,18 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { LogsCrmPanel } from "@/app/(admin)/logs/logs-crm-panel";
+import { LogsEventsPanel } from "@/app/(admin)/logs/logs-events-panel";
 import { LogsPendingBanner } from "@/app/(admin)/logs/logs-pending-banner";
-import { LogsTimeline } from "@/app/(admin)/logs/logs-timeline";
+import { LogsSegmentTabs } from "@/app/(admin)/logs/logs-segment-tabs";
 import type { Bot, LogRow, PendingTurn } from "@/app/(admin)/logs/log-types";
 import { ConfirmModal } from "@/components/admin/confirm-modal";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { formatLogInstant } from "@/lib/datetime/br";
 
+type MainTab = "events" | "crm";
 type ViewMode = "list" | "timeline";
 
 export function LogsClient() {
@@ -27,6 +26,9 @@ export function LogsClient() {
   );
   const [kind, setKind] = useState("");
   const [q, setQ] = useState("");
+  const [mainTab, setMainTab] = useState<MainTab>(
+    () => (searchParams.get("tab") === "crm" ? "crm" : "events"),
+  );
   const [view, setView] = useState<ViewMode>(
     () => (searchParams.get("view") === "timeline" ? "timeline" : "list"),
   );
@@ -36,30 +38,27 @@ export function LogsClient() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
 
-  useEffect(() => {
-    setGrokbotId(searchParams.get("grokbotId")?.trim() || "");
-    setConversationId(searchParams.get("conversationId")?.trim() || "");
-    if (searchParams.get("view") === "timeline") setView("timeline");
-  }, [searchParams]);
-
   const syncUrl = useCallback(
-    (patch: { grokbotId?: string; conversationId?: string; view?: ViewMode }) => {
+    (patch: Partial<{ grokbotId: string; conversationId: string; view: ViewMode; tab: MainTab }>) => {
       const params = new URLSearchParams(searchParams.toString());
       const gid = patch.grokbotId ?? grokbotId;
       const cid = patch.conversationId ?? conversationId;
       const v = patch.view ?? view;
+      const tab = patch.tab ?? mainTab;
       if (gid) params.set("grokbotId", gid);
       else params.delete("grokbotId");
       if (cid) params.set("conversationId", cid);
       else params.delete("conversationId");
       if (v === "timeline") params.set("view", "timeline");
       else params.delete("view");
+      if (tab === "crm") params.set("tab", "crm");
+      else params.delete("tab");
       router.replace(`/logs?${params.toString()}`, { scroll: false });
     },
-    [conversationId, grokbotId, router, searchParams, view],
+    [conversationId, grokbotId, mainTab, router, searchParams, view],
   );
 
-  const load = useCallback(async () => {
+  const loadEvents = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -68,7 +67,7 @@ export function LogsClient() {
       if (conversationId) params.set("conversationId", conversationId);
       if (kind) params.set("kind", kind);
       if (q.trim()) params.set("q", q.trim());
-      params.set("limit", conversationId ? "250" : "150");
+      params.set("limit", conversationId ? "250" : "120");
 
       const pendingParams = new URLSearchParams();
       if (grokbotId) pendingParams.set("grokbotId", grokbotId);
@@ -92,48 +91,82 @@ export function LogsClient() {
   }, [grokbotId, conversationId, kind, q]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void fetch("/api/admin/logs?limit=1")
+      .then((r) => r.json())
+      .then((j) => setBots(j.bots ?? []))
+      .catch(() => undefined);
+  }, []);
 
-  const kindBadgeClass = (k: string) => {
-    if (k.includes("error")) return "bg-[var(--grokbott-danger)]/20 text-[var(--grokbott-danger)]";
-    if (k.startsWith("tool:")) return "bg-[var(--grokbott-accent-dusk)]/20";
-    if (k.startsWith("turn:")) return "bg-[rgb(var(--teal-3))]/80 text-[rgb(var(--teal-11))]";
-    if (k.startsWith("forward:")) return "bg-[rgb(var(--blue-3))]/60 text-[rgb(var(--blue-11))]";
-    if (k.startsWith("nudge:")) return "bg-[rgb(var(--amber-3))]/60 text-[rgb(var(--amber-11))]";
-    return "bg-[var(--grokbott-surface-1)]";
-  };
+  const loadPending = useCallback(async () => {
+    const pendingParams = new URLSearchParams();
+    if (grokbotId) pendingParams.set("grokbotId", grokbotId);
+    if (conversationId) pendingParams.set("conversationId", conversationId);
+    const pr = await fetch(`/api/admin/logs/pending?${pendingParams}`);
+    const pj = await pr.json();
+    if (pr.ok) setPending(pj.pending ?? []);
+  }, [grokbotId, conversationId]);
+
+  useEffect(() => {
+    void loadPending();
+  }, [loadPending]);
+
+  useEffect(() => {
+    if (mainTab === "events") void loadEvents();
+  }, [loadEvents, mainTab]);
 
   return (
-    <div className="space-y-4 p-4 md:p-8">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-[rgb(var(--slate-12))] md:text-2xl">
-            Observabilidade
-          </h1>
-          <p className="text-sm text-[rgb(var(--slate-11))]">
-            Relay, turnos, lembretes, tools do runtime e respostas — horário de Brasília (BRT).
-          </p>
+    <div className="mx-auto w-full max-w-[1320px] space-y-5">
+      <header className="logs-hero flex flex-wrap items-stretch justify-between gap-4 px-5 py-4 md:px-6">
+        <div className="min-w-0 flex-1 space-y-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--grokbott-accent-sunset-soft)]">
+              Observabilidade
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[var(--grokbott-text-primary)] md:text-[1.65rem]">
+              Logs
+            </h1>
+            <p className="mt-1 max-w-lg text-sm leading-relaxed text-[var(--grokbott-text-secondary)]">
+              Relay, tools, follow-up CRM e turnos em aberto — horário de Brasília.
+            </p>
+          </div>
+          <LogsSegmentTabs
+            value={mainTab}
+            options={[
+              { id: "events", label: "Eventos" },
+              { id: "crm", label: "Follow-up CRM" },
+            ]}
+            onChange={(tab: MainTab) => {
+              setMainTab(tab);
+              syncUrl({ tab });
+            }}
+          />
         </div>
-        <Button variant="outline" disabled={loading} onClick={() => void load()}>
-          Atualizar
-        </Button>
-      </div>
+        <div className="flex flex-col items-end justify-between gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="gb-lift border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)]"
+            disabled={loading && mainTab === "events"}
+            onClick={() => void loadEvents()}
+          >
+            Atualizar
+          </Button>
+          <div className="flex flex-wrap justify-end gap-2">
+            <StatPill label="Eventos" value={mainTab === "events" ? String(logs.length) : "—"} />
+            <StatPill
+              label="Aguardando Grok"
+              value={String(pending.length)}
+              tone={pending.length > 0 ? "warn" : "default"}
+            />
+          </div>
+        </div>
+      </header>
 
-      <LogsPendingBanner
-        pending={pending}
-        onPickConversation={(cid) => {
-          setConversationId(cid);
-          setView("timeline");
-          syncUrl({ conversationId: cid, view: "timeline" });
-        }}
-      />
-
-      <Card className="grid gap-3 md:grid-cols-6">
-        <div className="space-y-1 md:col-span-2">
-          <Label>ManyTalks Bot</Label>
+      <div className="logs-filter-rail flex flex-wrap items-end gap-3 px-4 py-3.5">
+        <FilterField label="Bot" className="min-w-[180px] flex-1">
           <select
-            className="h-9 w-full rounded-md border border-input bg-[var(--grokbott-surface-1)] px-2 text-sm"
+            className="h-9 w-full rounded-md border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] px-2.5 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--grokbott-accent-dusk)]/40"
             value={grokbotId}
             onChange={(e) => {
               setGrokbotId(e.target.value);
@@ -143,207 +176,114 @@ export function LogsClient() {
             <option value="">Todos</option>
             {bots.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.name} (#{b.manytalksAccountId})
+                {b.name}
               </option>
             ))}
           </select>
-        </div>
-        <div className="space-y-1 md:col-span-2">
-          <Label>Conversa (display_id)</Label>
+        </FilterField>
+        <FilterField label="Conversa" className="w-28 sm:w-32">
           <Input
+            className="h-9 border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] shadow-sm"
             value={conversationId}
             onChange={(e) => setConversationId(e.target.value)}
-            placeholder="ex. 17903"
+            placeholder="ID"
+            onBlur={() => syncUrl({ conversationId: conversationId.trim() })}
             onKeyDown={(e) => {
               if (e.key === "Enter") syncUrl({ conversationId: conversationId.trim() });
             }}
-            onBlur={() => syncUrl({ conversationId: conversationId.trim() })}
           />
-        </div>
-        <div className="space-y-1">
-          <Label>Tipo</Label>
-          <select
-            className="h-9 w-full rounded-md border border-input bg-[var(--grokbott-surface-1)] px-2 text-sm"
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            <option value="">Todos</option>
-            <option value="turn">Turnos (aberto / fechado)</option>
-            <option value="relay">Relay → Grok</option>
-            <option value="responses">Respostas (Grok / agente)</option>
-            <option value="tools">Tools (runtime)</option>
-            <option value="nudge">Lembretes reply_overdue</option>
-            <option value="errors">Erros</option>
-            <option value="forward:outbound">forward:outbound</option>
-            <option value="turn:resolved">turn:resolved</option>
-            <option value="tool:send_reply">tool:send_reply</option>
-            <option value="asaas_payment_confirmed">Asaas pago</option>
-          </select>
-        </div>
-        <div className="space-y-1">
-          <Label>Visualização</Label>
-          <select
-            className="h-9 w-full rounded-md border border-input bg-[var(--grokbott-surface-1)] px-2 text-sm"
-            value={view}
-            onChange={(e) => {
-              const v = e.target.value as ViewMode;
-              setView(v);
-              syncUrl({ view: v });
-            }}
-          >
-            <option value="list">Lista</option>
-            <option value="timeline">Timeline por turno</option>
-          </select>
-        </div>
-        <div className="space-y-1 md:col-span-6">
-          <Label>Busca no payload</Label>
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="texto da mensagem, tool, message_id…"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void load();
-            }}
-          />
-        </div>
-      </Card>
-
-      {error && <p className="text-sm text-[var(--grokbott-danger)]">{error}</p>}
-
-      <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <Card className="overflow-hidden p-0">
-          {view === "timeline" && conversationId ? (
-            <LogsTimeline
-              logs={logs}
-              selectedId={selected?.id ?? null}
-              onSelect={setSelected}
-            />
-          ) : view === "timeline" && !conversationId ? (
-            <p className="px-4 py-8 text-center text-sm text-[var(--grokbott-text-secondary)]">
-              Informe o ID da conversa para ver a timeline por turno.
-            </p>
-          ) : (
-            <div className="max-h-[70vh] overflow-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-[var(--grokbott-surface-2)] text-xs text-[var(--grokbott-text-secondary)]">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">Quando (BRT)</th>
-                    <th className="px-3 py-2 font-medium">Bot</th>
-                    <th className="px-3 py-2 font-medium">Tipo</th>
-                    <th className="px-3 py-2 font-medium">Resumo</th>
-                    <th className="px-3 py-2 font-medium">Conversa</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.map((l) => {
-                    const when = formatLogInstant(l.createdAt);
-                    return (
-                      <tr
-                        key={l.id}
-                        className={`cursor-pointer border-t border-[var(--grokbott-hairline)] hover:bg-[var(--grokbott-surface-3)] ${
-                          selected?.id === l.id ? "bg-[var(--grokbott-surface-3)]" : ""
-                        }`}
-                        onClick={() => setSelected(l)}
-                      >
-                        <td
-                          className="whitespace-nowrap px-3 py-2 font-mono text-xs"
-                          title={when.title}
-                        >
-                          {when.label}
-                        </td>
-                        <td className="px-3 py-2">
-                          <Link
-                            href={`/grokbots/${l.grokbotId}`}
-                            className="underline"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {l.botName ?? l.grokbotId.slice(0, 8)}
-                          </Link>
-                        </td>
-                        <td className="px-3 py-2">
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-xs ${kindBadgeClass(l.kind)}`}
-                          >
-                            {l.kind}
-                          </span>
-                        </td>
-                        <td className="max-w-[240px] truncate px-3 py-2 text-xs">
-                          {l.summary || "—"}
-                        </td>
-                        <td className="px-3 py-2 font-mono text-xs">
-                          {l.conversationId ? (
-                            <button
-                              type="button"
-                              className="text-[rgb(var(--blue-11))] hover:underline"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConversationId(l.conversationId!);
-                                setView("timeline");
-                                syncUrl({ conversationId: l.conversationId!, view: "timeline" });
-                              }}
-                            >
-                              {l.conversationId}
-                            </button>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {!logs.length && !loading && (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-3 py-8 text-center text-[var(--grokbott-text-secondary)]"
-                      >
-                        Nenhum log ainda. Quando o bot atender, relay e tools aparecem aqui.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-
-        <Card className="space-y-2">
-          <h2 className="font-semibold">Detalhe</h2>
-          {!selected ? (
-            <p className="text-sm text-[var(--grokbott-text-secondary)]">
-              Selecione uma linha para ver o payload completo (redigido).
-            </p>
-          ) : (
-            <>
-              <p className="text-xs text-[var(--grokbott-text-secondary)]">
-                {selected.kind} · {formatLogInstant(selected.createdAt).label}
-                <span className="ml-1" title={formatLogInstant(selected.createdAt).title}>
-                  (UTC no tooltip)
-                </span>
-              </p>
-              {selected.summary ? (
-                <p className="rounded-md bg-[var(--grokbott-surface-2)] px-2 py-1.5 text-sm">
-                  {selected.summary}
-                </p>
-              ) : null}
-              <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap rounded-md border border-[var(--grokbott-hairline)] bg-[var(--grokbott-canvas)] p-3 font-mono text-xs">
-                {pretty(selected.payloadRedacted)}
-              </pre>
-              {grokbotId ? (
-                <Button size="sm" variant="danger" onClick={() => setConfirmClear(true)}>
-                  Limpar logs deste bot
-                </Button>
-              ) : null}
-            </>
-          )}
-        </Card>
+        </FilterField>
+        {mainTab === "events" ? (
+          <>
+            <FilterField label="Filtro" className="min-w-[140px]">
+              <select
+                className="h-9 w-full rounded-md border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] px-2.5 text-sm shadow-sm"
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
+              >
+                <option value="">Todos</option>
+                <option value="turn">Turnos</option>
+                <option value="relay">Relay</option>
+                <option value="responses">Respostas</option>
+                <option value="tools">Tools</option>
+                <option value="crm">CRM (tools)</option>
+                <option value="nudge">Lembretes</option>
+                <option value="errors">Erros</option>
+              </select>
+            </FilterField>
+            <FilterField label="Visualização" className="min-w-[120px]">
+              <select
+                className="h-9 w-full rounded-md border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] px-2.5 text-sm shadow-sm"
+                value={view}
+                onChange={(e) => {
+                  const v = e.target.value as ViewMode;
+                  setView(v);
+                  syncUrl({ view: v });
+                }}
+              >
+                <option value="list">Lista</option>
+                <option value="timeline">Timeline</option>
+              </select>
+            </FilterField>
+            <FilterField label="Busca" className="min-w-[160px] flex-[2]">
+              <Input
+                className="h-9 border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] shadow-sm"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Payload…"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") void loadEvents();
+                }}
+              />
+            </FilterField>
+          </>
+        ) : null}
       </div>
+
+      {mainTab === "events" ? (
+        <LogsPendingBanner
+          pending={pending}
+          onPickConversation={(cid) => {
+            setConversationId(cid);
+            setView("timeline");
+            syncUrl({ conversationId: cid, view: "timeline" });
+          }}
+        />
+      ) : null}
+
+      {error ? <p className="text-sm text-[var(--grokbott-danger)]">{error}</p> : null}
+
+      {mainTab === "crm" ? (
+        <LogsCrmPanel grokbotId={grokbotId} conversationId={conversationId} />
+      ) : (
+        <LogsEventsPanel
+          logs={logs}
+          loading={loading}
+          view={view}
+          conversationId={conversationId}
+          selected={selected}
+          onSelect={setSelected}
+          onPickConversation={(cid) => {
+            setConversationId(cid);
+            setView("timeline");
+            syncUrl({ conversationId: cid, view: "timeline" });
+          }}
+        />
+      )}
+
+      {mainTab === "events" && grokbotId && selected ? (
+        <div className="flex justify-end">
+          <Button type="button" size="sm" variant="danger" onClick={() => setConfirmClear(true)}>
+            Limpar logs deste bot
+          </Button>
+        </div>
+      ) : null}
 
       <ConfirmModal
         open={confirmClear}
         onOpenChange={setConfirmClear}
         title="Limpar logs?"
-        description="Apaga todos os logs deste ManyTalks Bot. Não dá para desfazer."
+        description="Apaga eventos deste bot. O CRM em follow-up não é apagado."
         confirmLabel="Limpar"
         danger
         busy={clearing}
@@ -353,7 +293,7 @@ export function LogsClient() {
             await fetch(`/api/admin/logs?grokbotId=${grokbotId}`, { method: "DELETE" });
             setSelected(null);
             setConfirmClear(false);
-            void load();
+            void loadEvents();
           } finally {
             setClearing(false);
           }
@@ -363,10 +303,52 @@ export function LogsClient() {
   );
 }
 
-function pretty(raw: string) {
-  try {
-    return JSON.stringify(JSON.parse(raw), null, 2);
-  } catch {
-    return raw;
-  }
+function FilterField({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <label className={`space-y-1 ${className ?? ""}`}>
+      <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--grokbott-text-secondary)]">
+        {label}
+      </span>
+      {children}
+    </label>
+  );
+}
+
+function StatPill({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  tone?: "default" | "warn";
+}) {
+  return (
+    <div
+      className={`logs-stat min-w-[7.5rem] px-3 py-2 text-right ${
+        tone === "warn" ? "border-[rgb(var(--amber-6))]/50" : ""
+      }`}
+    >
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--grokbott-text-secondary)]">
+        {label}
+      </p>
+      <p
+        className={`tabular-nums text-xl font-semibold leading-tight ${
+          tone === "warn" && value !== "0"
+            ? "text-[rgb(var(--amber-11))]"
+            : "text-[var(--grokbott-text-primary)]"
+        }`}
+      >
+        {value}
+      </p>
+    </div>
+  );
 }

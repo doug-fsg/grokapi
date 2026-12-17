@@ -24,6 +24,7 @@ import { rememberConversationContact } from "@/lib/runtime/remember-contact";
 import { defaultManytalksAssigneeId } from "@/lib/manytalks/default-assignee";
 import type { ManifestV1 } from "@/lib/types/manifest";
 import { nowIso } from "@/lib/utils";
+import { crmForBot } from "@/lib/crm/store";
 import { paymentStatus, sendPaymentCheckout } from "@/lib/payments/checkout";
 import { sendConversationMedia } from "@/lib/runtime/send-media";
 
@@ -257,6 +258,35 @@ async function executeToolInner(
     }
     await assignConversationToAgent(client, ctx.conversationId, assigneeId);
     return { ok: true, assignee_id: assigneeId, conversation_id: String(ctx.conversationId) };
+  }
+  const crm = crmForBot(manifest.grokbot.id);
+  if (name === "update_lead") {
+    const lead = await crm.updateLead(String(ctx.conversationId), {
+      name: args.name != null ? String(args.name) : undefined,
+      whatsapp: args.whatsapp != null ? String(args.whatsapp) : undefined,
+      confidence: args.confidence != null ? String(args.confidence) : undefined,
+      branch: args.branch != null ? String(args.branch) : undefined,
+      city: args.city != null ? String(args.city) : undefined,
+      lead_type: args.lead_type != null ? String(args.lead_type) : undefined,
+      status: args.status != null ? String(args.status) : undefined,
+      temperature: args.temperature != null ? String(args.temperature) : undefined,
+      next_followup_at:
+        args.next_followup_at != null ? String(args.next_followup_at) : undefined,
+      summary_notes: args.summary_notes != null ? String(args.summary_notes) : undefined,
+    });
+    return { ok: true, lead };
+  }
+  if (name === "log_lead_action") {
+    const markers = Array.isArray(args.markers) ? args.markers.map(String) : undefined;
+    return crm.logAction(String(ctx.conversationId), {
+      tipo: String(args.tipo ?? "outro"),
+      initiated_by: String(args.initiated_by ?? "bot"),
+      what_done: String(args.what_done ?? ""),
+      outcome: args.outcome != null ? String(args.outcome) : undefined,
+      next_step: args.next_step != null ? String(args.next_step) : undefined,
+      markers,
+      count_followup_attempt: args.count_followup_attempt === true,
+    });
   }
   throw new Error(`Tool desconhecida: ${name}`);
 }

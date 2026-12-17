@@ -13,17 +13,17 @@ export function LogsPendingBanner({
   if (!pending.length) return null;
 
   return (
-    <div className="rounded-lg border border-[rgb(var(--amber-6))] bg-[rgb(var(--amber-2))]/40 p-3 dark:bg-[rgb(var(--amber-3))]/10">
-      <p className="text-sm font-semibold text-[rgb(var(--slate-12))]">
+    <div className="logs-pending px-4 py-3">
+      <p className="text-sm font-semibold text-[var(--grokbott-text-primary)]">
         {pending.length} conversa(s) aguardando resposta do Grok
       </p>
-      <ul className="mt-2 space-y-2">
-        {pending.slice(0, 8).map((p) => {
+      <ul className="mt-2 space-y-1.5">
+        {pending.slice(0, 6).map((p) => {
           const fwd = formatLogInstant(p.forwardedAt);
           return (
             <li
               key={p.id}
-              className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] px-3 py-2 text-sm"
+              className="flex flex-wrap items-start justify-between gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-[var(--grokbott-surface-1)]"
             >
               <PendingRowBody p={p} fwdTitle={fwd.title} fwdLabel={fwd.label} />
               <button

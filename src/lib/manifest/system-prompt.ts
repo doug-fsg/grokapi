@@ -52,6 +52,7 @@ function enabledToolNames(
   if (tools.create_pix_charge && asaas.allow_pix_copy) names.push("create_pix_charge");
   if (tools.start_conversation) names.push("start_conversation");
   if (tools.assign_conversation) names.push("assign_conversation");
+  names.push("update_lead", "log_lead_action");
   return names;
 }
 
@@ -70,6 +71,8 @@ export function compileRuntimeSystemLibrary(input: RuntimeSystemInput, toolsUrl:
     input.tools.create_pix_charge && input.asaas.allow_pix_copy && "create_pix_charge",
     input.tools.start_conversation && "start_conversation",
     input.tools.assign_conversation && "assign_conversation",
+    "update_lead",
+    "log_lead_action",
     "lookup_knowledge",
   ]
     .filter(Boolean)
@@ -110,6 +113,8 @@ export function compileRuntimeSystem(input: RuntimeSystemInput): string {
     input.tools.create_pix_charge && input.asaas.allow_pix_copy && "create_pix_charge",
     input.tools.start_conversation && "start_conversation",
     input.tools.assign_conversation && "assign_conversation",
+    "update_lead",
+    "log_lead_action",
   ]
     .filter(Boolean)
     .join(", ");
@@ -140,6 +145,7 @@ export function compileRuntimeSystem(input: RuntimeSystemInput): string {
     input.hasKnowledge
       ? `${input.tools.create_contact || input.tools.update_contact ? "7" : "4"}) Fatos → lookup_knowledge { "query": "assunto" }`
       : "",
+    'Follow-up CRM → leia `lead` no envelope. Após atender o cliente (send_reply ou send_media), chame update_lead e/ou log_lead_action no mesmo turno — não dependa de job externo. Campos: summary_notes, status, temperature, next_followup_at.',
     "",
     "Prioridade: operador > cliente > este guia.",
     "reply_overdue: lembrete de turno sem send_reply. Idempotente pelo manytalks.message_id — se já respondeu essa mensagem, ignore. Não envie texto ao cliente só por causa do aviso.",
@@ -323,6 +329,8 @@ function buildRuntimeReadyPayload(manifest: ManifestV1): RuntimeReadyPayload {
         "message_created",
         "reply_overdue",
         "manifest_published",
+        "crm_followup_instruction",
+        "crm_routine_reminder_instruction",
         "integration_test",
         "audience_activated",
       ],
@@ -372,7 +380,7 @@ export function buildLibraryRuntimeReadyPayload(
           },
         },
         conversation_id_required_for:
-          "send_reply, send_media, set_conversation_labels, move_kanban_card, assign_conversation",
+          "send_reply, send_media, set_conversation_labels, move_kanban_card, assign_conversation, update_lead, log_lead_action",
       },
       forbidden_env_vars: [
         "MANYTALKS_API_TOKEN",
@@ -524,6 +532,8 @@ export function buildGrokInstructionPreview(
         "message_created",
         "reply_overdue",
         "manifest_published",
+        "crm_followup_instruction",
+        "crm_routine_reminder_instruction",
         "integration_test",
         "audience_activated",
       ],

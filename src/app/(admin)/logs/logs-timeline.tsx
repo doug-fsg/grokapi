@@ -98,14 +98,14 @@ export function LogsTimeline({
   }
 
   return (
-    <div className="max-h-[70vh] space-y-4 overflow-auto p-4">
+    <div className="max-h-[65vh] space-y-3 overflow-auto p-3">
       {blocks.map((block) => {
         const st = statusLabel(block);
         const started = formatLogInstant(block.startedAt);
         return (
           <div
             key={block.key}
-            className="rounded-lg border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-1)] p-3"
+            className="rounded-xl border border-[var(--grokbott-hairline)] bg-[var(--grokbott-surface-2)]/55 p-3 shadow-sm"
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--grokbott-hairline)] pb-2">
               <div>

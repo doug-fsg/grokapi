@@ -304,6 +304,17 @@ export function GrokbotDetail({ id }: { id: string }) {
 
       <p className="text-sm">
         <Link
+          href={`/grokbots/${id}/followup`}
+          className="font-medium text-[var(--grokbott-accent-sunset)] hover:underline"
+        >
+          Follow-up (CRM)
+        </Link>
+        <span className="text-[var(--grokbott-text-secondary)]">
+          {" "}
+          — leads, ações e contexto por conversa
+        </span>
+        {" · "}
+        <Link
           href={`/grokbots/${id}/publicos`}
           className="font-medium text-[var(--grokbott-accent-sunset)] hover:underline"
         >

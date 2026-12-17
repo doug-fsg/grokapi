@@ -52,6 +52,19 @@ export function logRowSummary(kind: string, payloadRedacted: string): string {
   if (kind.startsWith("tool:send_media")) {
     return outbound ? `Enviou mídia: «${outbound}»` : "send_media OK";
   }
+  if (kind === "tool:update_lead") {
+    const args = p?.args && typeof p.args === "object" ? (p.args as Record<string, unknown>) : p;
+    const notes = pickStr(args as Record<string, unknown>, "summary_notes");
+    return notes ? `CRM atualizado: ${notes.slice(0, 100)}` : "update_lead OK";
+  }
+  if (kind === "tool:log_lead_action") {
+    const args = p?.args && typeof p.args === "object" ? (p.args as Record<string, unknown>) : p;
+    const what = pickStr(args as Record<string, unknown>, "what_done");
+    const tipo = pickStr(args as Record<string, unknown>, "tipo");
+    return what
+      ? `Ação CRM (${tipo || "—"}): ${what.slice(0, 100)}`
+      : "log_lead_action OK";
+  }
   if (kind.startsWith("tool:")) {
     const name = kind.slice("tool:".length);
     return `Tool ${name}`;

@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <header className="flex h-14 items-center justify-end border-b border-border bg-[rgb(var(--surface-2))] px-6">
           <ThemeToggle />
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1">{children}</main>
+        <main className="mx-auto w-full max-w-[1400px] flex-1">{children}</main>
       </div>
     </div>
   );

@@ -135,6 +135,31 @@ export function GrokbotToolbar({
     }
   }
 
+  async function resend(kind: string) {
+    setWorking(true);
+    onError("");
+    try {
+      const r = await fetch(`/api/admin/grokbots/${grokbotId}/resend`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "Falha ao reenviar");
+      onMsg(
+        kind === "crm_routine_reminder"
+          ? "Pedido de rotina nativa enviado ao Grok. Ele deve descrever o lembrete no chat do operador."
+          : kind === "crm_followup"
+            ? "Instruções de follow-up enviadas ao Grok. Ele deve confirmar no chat do operador."
+            : "Instrução enviada ao Grok. Ele deve confirmar no chat do operador.",
+      );
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Falha ao reenviar");
+    } finally {
+      setWorking(false);
+    }
+  }
+
   return (
     <div className="space-y-3 border-b border-border pb-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -191,6 +216,38 @@ export function GrokbotToolbar({
         <Button type="button" size="sm" variant="outline" className="h-7 px-2.5 text-xs" disabled={busy} onClick={onPayments}>
           <CreditCard aria-hidden="true" className="size-3.5" /> Pagamentos
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 px-2.5 text-xs"
+              disabled={busy || working}
+            >
+              Reenviar
+              <ChevronDown className="h-3 w-3 opacity-70" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              disabled={working}
+              onSelect={() => {
+                void resend("crm_followup");
+              }}
+            >
+              Instruções de follow-up (CRM)
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={working}
+              onSelect={() => {
+                void resend("crm_routine_reminder");
+              }}
+            >
+              Criar rotina de lembrete (CRM)
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {enabled ? (
           <Button
             type="button"

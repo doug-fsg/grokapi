@@ -216,5 +216,54 @@ export function toolsFromPolicy(manifest: ManifestV1) {
       },
     );
   }
+  tools.push(
+    {
+      type: "function",
+      function: {
+        name: "update_lead",
+        description:
+          "Atualiza ficha CRM do lead desta conversa (contexto / follow-up). Não envie grokbot_id.",
+        parameters: {
+          type: "object",
+          properties: {
+            name: { type: "string" },
+            whatsapp: { type: "string" },
+            confidence: { type: "string", description: "ex. baixa, media, alta" },
+            branch: { type: "string", description: "ramo / segmento" },
+            city: { type: "string" },
+            lead_type: { type: "string" },
+            status: { type: "string" },
+            temperature: { type: "string", description: "frio, morno, quente" },
+            next_followup_at: { type: "string", description: "ISO date-time" },
+            summary_notes: { type: "string", description: "resumo vivo do relacionamento" },
+          },
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "log_lead_action",
+        description:
+          "Registra uma linha na tabela de ações (histórico). Use após atendimento ou follow-up.",
+        parameters: {
+          type: "object",
+          properties: {
+            tipo: { type: "string", description: "mensagem, follow_up, proposta, pagamento, handoff…" },
+            initiated_by: {
+              type: "string",
+              enum: ["client", "bot", "human", "system"],
+            },
+            what_done: { type: "string" },
+            outcome: { type: "string" },
+            next_step: { type: "string" },
+            markers: { type: "array", items: { type: "string" } },
+            count_followup_attempt: { type: "boolean" },
+          },
+          required: ["tipo", "initiated_by", "what_done"],
+        },
+      },
+    },
+  );
   return tools;
 }

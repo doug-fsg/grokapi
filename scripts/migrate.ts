@@ -31,6 +31,7 @@ async function main() {
           /duplicate column name/i.test(message) ||
           /already exists/i.test(message) ||
           /no such table/i.test(message) ||
+          /no such column/i.test(message) ||
           /FOREIGN KEY constraint failed/i.test(message)
         ) {
           console.log("skip stmt in", file, "—", message.slice(0, 80));

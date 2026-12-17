@@ -7,6 +7,7 @@ import { getOutboundWebhook } from "@/lib/runtime/outbound-forward";
 import type { OutboundEnvelope } from "@/lib/runtime/outbound-forward";
 import { completeRelayForward } from "@/lib/runtime/relay-forward-complete";
 import { mergeInboundMedia, type InboundMediaEnvelope } from "@/lib/runtime/inbound-media";
+import { crmForBot } from "@/lib/crm/store";
 import {
   mergeRelayContents,
   nextRelayFlushAt,
@@ -233,6 +234,7 @@ export async function flushRelayCoalesce(grokbotId: string, conversationId: stri
       ...(draft.inbound_media ? { inbound_media: draft.inbound_media } : {}),
     },
     labels: draft.labels,
+    lead: await crmForBot(grokbotId).loadByConversation(conversationId),
     received_at: nowIso(),
   };
 
