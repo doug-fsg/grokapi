@@ -9,6 +9,7 @@ User=manytalks
 Group=manytalks
 WorkingDirectory=/opt/grokapi
 Environment=NODE_ENV=production
+Environment=GROKAPI_ROOT=/opt/grokapi
 EnvironmentFile=-/opt/grokapi/.env
 ExecStart=/usr/bin/node node_modules/tsx/dist/cli.mjs scripts/worker.ts
 Restart=always
