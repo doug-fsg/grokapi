@@ -1,6 +1,5 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { decryptSecret, hashToken } from "@/lib/crypto";
-import { drainJobs } from "@/lib/jobs/process";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { getMarketplace } from "@/lib/payments/marketplace";
 import { providerId } from "@/lib/payments/mercado-pago";
@@ -22,6 +21,5 @@ export async function POST(req: Request) {
   const sellerId = providerId(body?.user_id);
   const jobId = `mp-${hashToken(JSON.stringify([paymentId, requestId, grokbotId, sellerId]))}`;
   await enqueueJob("process_mercado_pago_payment", { paymentId, grokbotId, sellerId }, undefined, jobId);
-  after(() => drainJobs(4).then(() => undefined));
   return new NextResponse(null, { status: 200 });
 }

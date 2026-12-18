@@ -1,10 +1,8 @@
 import { eq } from "drizzle-orm";
-import { after } from "next/server";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { grokbots } from "@/lib/db/schema";
 import { enqueueJob } from "@/lib/jobs/queue";
-import { drainJobs } from "@/lib/jobs/process";
 
 export async function POST(
   req: Request,
@@ -23,8 +21,5 @@ export async function POST(
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   await enqueueJob("process_asaas_webhook", { grokbotId, body });
   await enqueueJob("aggregate_dashboard_daily", { grokbotId });
-  after(async () => {
-    await drainJobs(4);
-  });
   return NextResponse.json({ ok: true });
 }

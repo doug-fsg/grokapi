@@ -10,7 +10,6 @@ import {
 } from "@/lib/db/schema";
 import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { enqueueJob } from "@/lib/jobs/queue";
-import { drainJobs } from "@/lib/jobs/process";
 import { createManytalksClient } from "@/lib/manytalks/client";
 import { unwrapLabelTitles } from "@/lib/manytalks/labels";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
@@ -36,14 +35,6 @@ import { sendAudienceActivatedToRuntime } from "@/lib/recovery/audience-activate
 import type { RecoveryPreviewMember } from "@/lib/recovery/filters";
 import { typicalMinutesForRecovery } from "@/lib/recovery/scan-progress";
 import { writeRecoveryScanProgress } from "@/lib/recovery/write-scan-progress";
-
-async function kickQueue() {
-  try {
-    await drainJobs(4);
-  } catch {
-    /* worker pode estar em outro processo */
-  }
-}
 
 function relayModeFromBody(body: Record<string, unknown>): "exclusive" | "hybrid" {
   if (body.relay_mode === "hybrid") return "hybrid";
@@ -267,7 +258,6 @@ export async function POST(
       mergePolicy,
       scanMode,
     });
-    void kickQueue();
     return NextResponse.json({ ok: true, campaign_id: campaign.id, enqueued: "build_recovery_cohort" });
   }
 

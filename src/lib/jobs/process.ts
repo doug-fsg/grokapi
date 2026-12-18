@@ -1,4 +1,5 @@
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte } from "drizzle-orm";
+import { recoverStuckRunningJobs } from "@/lib/jobs/recover-stuck";
 import { getDb } from "@/lib/db";
 import {
   dashboardDailyStats,
@@ -148,11 +149,7 @@ export async function drainJobs(limit = 8) {
   await flushDueRelayCoalesceBuffers();
   const { recoverStuckScanJobs } = await import("@/lib/patterns/cancel");
   await recoverStuckScanJobs();
-  await getDb().update(jobs).set({ status: "pending" }).where(and(
-    eq(jobs.status, "running"),
-    inArray(jobs.type, ["process_mercado_pago_payment", "process_asaas_checkout", "process_checkout_paid_actions"]),
-    lt(jobs.runAt, new Date(Date.now() - 3 * 60_000).toISOString()),
-  ));
+  await recoverStuckRunningJobs();
   const claimed = await claimPendingJobs(limit);
   // Scans longos um a um: evita marcar vários como running e travar a fila.
   const longJobs = new Set(["scan_win_patterns", "build_recovery_cohort", "run_recovery_outreach"]);

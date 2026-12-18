@@ -1,6 +1,5 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { decryptSecret, hashToken } from "@/lib/crypto";
-import { drainJobs } from "@/lib/jobs/process";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { getPaymentSettings } from "@/lib/payments/settings";
 import { sameSecret } from "@/lib/payments/webhook-auth";
@@ -29,6 +28,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ grokbotId: str
   await enqueueJob("process_asaas_checkout", {
     grokbotId, checkoutId: body.checkout.id, reference: body.checkout.externalReference, status,
   }, undefined, jobId);
-  after(() => drainJobs(4).then(() => undefined));
   return new NextResponse(null, { status: 200 });
 }

@@ -1,7 +1,5 @@
-import { after } from "next/server";
 import { NextResponse } from "next/server";
 import { enqueueJob } from "@/lib/jobs/queue";
-import { drainJobs } from "@/lib/jobs/process";
 import { extractAccountId, resolveGrokbotByAccount } from "@/lib/runtime/manytalks-handler";
 import { extractInboxId, loadBotGate, shouldProcessInbox } from "@/lib/runtime/inbox-filter";
 
@@ -29,9 +27,6 @@ export async function POST(req: Request) {
   await enqueueJob("process_manytalks_webhook", {
     ...body,
     grokbotId: bot?.id,
-  });
-  after(async () => {
-    await drainJobs(4);
   });
   return new NextResponse(null, { status: 204 });
 }
