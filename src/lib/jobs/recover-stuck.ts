@@ -1,6 +1,7 @@
 import { and, eq, inArray, lt, notInArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { jobs } from "@/lib/db/schema";
+import { recoveryScanStuckMs } from "@/lib/recovery/scan-config";
 
 const PAYMENT_JOB_TYPES = [
   "process_mercado_pago_payment",
@@ -8,7 +9,7 @@ const PAYMENT_JOB_TYPES = [
   "process_checkout_paid_actions",
 ] as const;
 
-const LONG_RUNNING_TYPES = ["build_recovery_cohort", "run_recovery_outreach"] as const;
+const LONG_RUNNING_TYPES = ["run_recovery_outreach"] as const;
 
 const STUCK_MESSAGE = "Reagendado: job running expirou (timeout)";
 
@@ -45,9 +46,21 @@ export async function recoverStuckRunningJobs() {
     .where(
       and(
         eq(jobs.status, "running"),
+        eq(jobs.type, "build_recovery_cohort"),
+        lt(jobs.runAt, new Date(now - recoveryScanStuckMs()).toISOString()),
+      ),
+    );
+
+  await db
+    .update(jobs)
+    .set({ status: "pending", lastError: STUCK_MESSAGE })
+    .where(
+      and(
+        eq(jobs.status, "running"),
         notInArray(jobs.type, [
           ...PAYMENT_JOB_TYPES,
           ...LONG_RUNNING_TYPES,
+          "build_recovery_cohort",
           "scan_win_patterns",
         ]),
         lt(jobs.runAt, new Date(now - 5 * 60_000).toISOString()),

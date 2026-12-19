@@ -24,6 +24,7 @@ export function AudienceMembersTable() {
     memberPageSize,
     listReady,
     scanning,
+    scanPaused,
     campaign,
     active,
     working,
@@ -80,7 +81,7 @@ export function AudienceMembersTable() {
     [grokbotId, campaignId, listReady, active, working, filterErr, membersTotal],
   );
 
-  if (!membersTotal && !scanning) {
+  if (!membersTotal && !scanning && !scanPaused) {
     return (
       <Card className="flex flex-col items-center gap-4 p-12 text-center">
         <p className="text-sm text-[var(--grokbott-text-secondary)]">
@@ -90,10 +91,14 @@ export function AudienceMembersTable() {
     );
   }
 
-  if (scanning && !membersTotal) {
+  if ((scanning || scanPaused) && !membersTotal) {
     return (
       <div className="space-y-4">
-        <AudienceScanStatus scanning scanProgressRaw={campaign?.scan_progress} />
+        <AudienceScanStatus
+          scanning={scanning}
+          paused={scanPaused}
+          scanProgressRaw={campaign?.scan_progress}
+        />
         <Card className="overflow-hidden p-0">
           <div className="space-y-3 border-b border-border bg-[var(--grokbott-surface-2)] px-4 py-3">
             <Skeleton className="h-3 w-40" />
@@ -137,8 +142,13 @@ export function AudienceMembersTable() {
         </Alert>
       ) : null}
 
-      {scanning ? (
-        <AudienceScanStatus compact scanning scanProgressRaw={campaign?.scan_progress} />
+      {scanning || scanPaused ? (
+        <AudienceScanStatus
+          compact
+          scanning={scanning}
+          paused={scanPaused}
+          scanProgressRaw={campaign?.scan_progress}
+        />
       ) : null}
 
       <div className="overflow-hidden rounded-xl border border-[var(--grokbott-hairline)]">
@@ -156,7 +166,7 @@ export function AudienceMembersTable() {
           <AudienceMembersPagination
             page={memberPage}
             pageCount={pageCount}
-            disabled={scanning}
+            disabled={scanning || scanPaused}
             onPageChange={setMemberPage}
           />
         </div>
@@ -216,7 +226,7 @@ export function AudienceMembersTable() {
             <AudienceMembersPagination
               page={memberPage}
               pageCount={pageCount}
-              disabled={scanning}
+              disabled={scanning || scanPaused}
               onPageChange={setMemberPage}
             />
           </div>

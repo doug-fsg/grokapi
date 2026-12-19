@@ -22,6 +22,7 @@ export type WriteRecoveryProgressInput = {
   conversationsAnalyzed?: number;
   conversationsAnalyzeTotal?: number;
   membersFound?: number;
+  scanMode?: "fresh" | "append";
 };
 
 export async function writeRecoveryScanProgress(
@@ -29,6 +30,26 @@ export async function writeRecoveryScanProgress(
   partial: WriteRecoveryProgressInput,
   opts?: { force?: boolean },
 ): Promise<RecoveryScanProgress | null> {
+  const [existing] = await getDb()
+    .select({ scanProgressJson: recoveryCampaigns.scanProgressJson })
+    .from(recoveryCampaigns)
+    .where(eq(recoveryCampaigns.id, campaignId))
+    .limit(1);
+  let checkpoint: unknown;
+  let prevScanMode: "fresh" | "append" | undefined;
+  if (existing?.scanProgressJson) {
+    try {
+      const parsed = JSON.parse(existing.scanProgressJson) as {
+        checkpoint?: unknown;
+        scanMode?: unknown;
+      };
+      checkpoint = parsed.checkpoint;
+      prevScanMode = parsed.scanMode === "append" ? "append" : parsed.scanMode === "fresh" ? "fresh" : undefined;
+    } catch {
+      checkpoint = undefined;
+    }
+  }
+
   const prev = throttle.get(campaignId);
   const now = Date.now();
   const phaseChanged = !prev || prev.phase !== partial.phase;
@@ -66,12 +87,15 @@ export async function writeRecoveryScanProgress(
     etaSeconds: estimateRecoveryEtaSeconds(partial.startedAt, percent, partial.phase),
     startedAt: partial.startedAt,
     typicalMinutes: partial.typicalMinutes,
+    scanMode: partial.scanMode ?? prevScanMode,
   };
 
   await getDb()
     .update(recoveryCampaigns)
     .set({
-      scanProgressJson: JSON.stringify(progress),
+      scanProgressJson: JSON.stringify(
+        checkpoint !== undefined ? { ...progress, checkpoint } : progress,
+      ),
       updatedAt: nowIso(),
     })
     .where(eq(recoveryCampaigns.id, campaignId));

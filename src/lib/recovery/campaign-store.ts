@@ -164,6 +164,7 @@ export async function applyCohortMembers(opts: {
   grokbotId: string;
   mergePolicy: RecoveryMergePolicy;
   members: RecoveryPreviewMember[];
+  markDone?: boolean;
 }) {
   const db = getDb();
   const ts = nowIso();
@@ -240,8 +241,9 @@ export async function applyCohortMembers(opts: {
     .set({
       previewJson: JSON.stringify({ members: opts.members.slice(0, 200) }),
       lastScanAt: ts,
-      scanStatus: "done",
-      scanError: null,
+      ...(opts.markDone === false
+        ? {}
+        : { scanStatus: "done" as const, scanError: null }),
       updatedAt: ts,
     })
     .where(eq(recoveryCampaigns.id, opts.campaignId));

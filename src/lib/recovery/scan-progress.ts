@@ -1,4 +1,10 @@
-export type RecoveryScanPhase = "queued" | "listing" | "analyzing" | "saving" | "done";
+export type RecoveryScanPhase =
+  | "queued"
+  | "listing"
+  | "analyzing"
+  | "saving"
+  | "paused"
+  | "done";
 
 export type RecoveryScanProgress = {
   phase: RecoveryScanPhase;
@@ -12,6 +18,7 @@ export type RecoveryScanProgress = {
   etaSeconds: number | null;
   startedAt: string;
   typicalMinutes: string;
+  scanMode?: "fresh" | "append";
 };
 
 const PHASE_WEIGHT = {
@@ -24,7 +31,7 @@ export function typicalMinutesForRecovery(useHeuristic: boolean, maxConversation
   if (useHeuristic) {
     if (maxConversations <= 50) return "2 a 6 min";
     if (maxConversations <= 150) return "4 a 12 min";
-    return "6 a 15 min";
+    return "6 a 20 min (pode ir além em base grande)";
   }
   if (maxConversations <= 100) return "30s a 2 min";
   return "1 a 3 min";
@@ -40,6 +47,11 @@ export function computeRecoveryPercent(input: {
   if (input.phase === "listing") return 8;
   if (input.phase === "saving") return 96;
   if (input.phase === "done") return 100;
+  if (input.phase === "paused") {
+    const total = Math.max(1, input.conversationsAnalyzeTotal);
+    const analyzed = Math.min(total, input.conversationsAnalyzed);
+    return Math.round(PHASE_WEIGHT.listing + (analyzed / total) * PHASE_WEIGHT.analyzing);
+  }
   const total = Math.max(1, input.conversationsAnalyzeTotal);
   const analyzed = Math.min(total, input.conversationsAnalyzed);
   const frac = analyzed / total;
@@ -59,7 +71,7 @@ export function estimateRecoveryEtaSeconds(
   if (elapsed < 4) return null;
   const remaining = (elapsed * (100 - percent)) / percent;
   if (!Number.isFinite(remaining) || remaining < 0) return null;
-  return Math.round(Math.min(remaining, 60 * 20));
+  return Math.round(Math.min(remaining, 60 * 180));
 }
 
 export function formatRecoveryEta(progress: RecoveryScanProgress): string {
@@ -71,6 +83,7 @@ export function formatRecoveryEta(progress: RecoveryScanProgress): string {
 
 export function formatRecoveryProgressShort(progress: RecoveryScanProgress): string {
   if (progress.phase === "queued") return "Na fila do worker…";
+  if (progress.phase === "paused") return `${progress.percent}% · busca pausada`;
   if (progress.phase === "listing") return `${progress.percent}% · listando conversas`;
   if (progress.phase === "analyzing") {
     const a = progress.conversationsAnalyzed;
@@ -85,7 +98,7 @@ export function parseRecoveryScanProgress(raw: unknown): RecoveryScanProgress | 
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
   const phase = String(o.phase ?? "");
-  if (!["queued", "listing", "analyzing", "saving", "done"].includes(phase)) return null;
+  if (!["queued", "listing", "analyzing", "saving", "paused", "done"].includes(phase)) return null;
   return {
     phase: phase as RecoveryScanPhase,
     label: String(o.label ?? ""),
@@ -99,6 +112,7 @@ export function parseRecoveryScanProgress(raw: unknown): RecoveryScanProgress | 
       o.etaSeconds == null || o.etaSeconds === "" ? null : Number(o.etaSeconds),
     startedAt: String(o.startedAt ?? ""),
     typicalMinutes: String(o.typicalMinutes ?? "1 a 3 min"),
+    scanMode: o.scanMode === "append" ? "append" : o.scanMode === "fresh" ? "fresh" : undefined,
   };
 }
 

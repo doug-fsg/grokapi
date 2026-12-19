@@ -11,6 +11,7 @@ import {
 import { AudienceSectionSidebar } from "./audience-section-sidebar";
 import { cn } from "@/lib/utils";
 import { AudienceScanStatus } from "./audience-scan-status";
+import { AudienceScanControls } from "./audience-scan-controls";
 
 const MOBILE_SECTIONS = [
   { slug: "filtros", label: "Montar busca" },
@@ -20,7 +21,7 @@ const MOBILE_SECTIONS = [
 
 function WorkspaceChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { grokbotId, botName, campaign, listReady, scanning, error, msg } =
+  const { grokbotId, botName, campaign, listReady, scanning, scanPaused, error, msg } =
     useAudienceCampaign();
 
   const campaignId = campaign?.id ?? "";
@@ -33,7 +34,7 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
         base={base}
         pathname={pathname}
         listReady={listReady}
-        scanning={scanning}
+        scanning={scanning || scanPaused}
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -50,7 +51,7 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
             </Button>
           </div>
 
-          {(error || msg || campaign?.scan_error || scanning) && (
+          {(error || msg || campaign?.scan_error || scanning || scanPaused) && (
             <div className="space-y-2 text-sm">
               {error ? <p className="text-[var(--grokbott-danger)]">{error}</p> : null}
               {msg && !scanning ? (
@@ -61,8 +62,15 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
               ) : null}
               <AudienceScanStatus
                 scanning={scanning}
+                paused={scanPaused}
                 scanProgressRaw={campaign?.scan_progress}
               />
+              <AudienceScanControls />
+              {scanning || scanPaused ? (
+                <p className="text-xs text-[var(--grokbott-text-secondary)]">
+                  A busca roda em segundo plano. Pode fechar esta página; o worker continua.
+                </p>
+              ) : null}
             </div>
           )}
 
@@ -71,7 +79,7 @@ function WorkspaceChrome({ children }: { children: React.ReactNode }) {
               const href = `${base}/${slug}`;
               const current = pathname.endsWith(`/${slug}`);
               const locked =
-                (slug === "contatos" && !listReady && !scanning) ||
+                (slug === "contatos" && !listReady && !scanning && !scanPaused) ||
                 (slug === "ativar" && !listReady);
               if (locked) {
                 return (

@@ -23,6 +23,7 @@ export function AudienceActivatePanel() {
     active,
     listReady,
     scanning,
+    scanPaused,
     working,
     filterErr,
     post,
@@ -57,7 +58,7 @@ export function AudienceActivatePanel() {
         </Button>
       ) : (
         <Button
-          disabled={working !== null || scanning || Boolean(filterErr) || !listReady}
+          disabled={working !== null || scanning || scanPaused || Boolean(filterErr) || !listReady}
           onClick={() => void post("activate")}
         >
           Ligar e enviar lista
@@ -71,6 +72,7 @@ export function AudienceActivatePanel() {
       active,
       working,
       scanning,
+      scanPaused,
       filterErr,
       relayMode,
     ],

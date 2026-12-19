@@ -78,6 +78,7 @@ type AudienceCampaignContextValue = {
   active: boolean;
   listReady: boolean;
   scanning: boolean;
+  scanPaused: boolean;
   activeAudienceCount: number;
   reload: () => Promise<void>;
   post: (action: string, extra?: Record<string, unknown>) => Promise<boolean>;
@@ -155,6 +156,7 @@ export function AudienceCampaignProvider({
 
   const scanning =
     campaign?.scan_status === "pending" || campaign?.scan_status === "running";
+  const scanPaused = campaign?.scan_status === "paused";
 
   useEffect(() => {
     if (!scanning) return;
@@ -193,6 +195,9 @@ export function AudienceCampaignProvider({
           : "Salvo.",
         activate: "Público ligado. A lista foi enviada ao Grok.",
         pause: "Público pausado.",
+        pause_scan: "Busca pausada. Você pode continuar depois.",
+        resume_scan: "Busca retomada em segundo plano.",
+        cancel_scan: "Busca cancelada. A lista anterior foi mantida.",
       };
       setMsg(messages[action] ?? "Ok.");
       if (action === "scan" || action === "refresh") setMemberPage(1);
@@ -244,6 +249,7 @@ export function AudienceCampaignProvider({
     active,
     listReady,
     scanning,
+    scanPaused,
     activeAudienceCount,
     reload: load,
     post,

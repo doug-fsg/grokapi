@@ -119,3 +119,19 @@ Playbook (OpenCode CLI) é opcional na VPS. Sem CLI, o resto do produto funciona
 - Commitar `.env` ou o `.sqlite`
 - Rodar várias réplicas apontando para o mesmo arquivo SQLite
 - Usar Vercel/serverless com este worker + SQLite local
+- **`cp .env.example .env` em produção** — zera secrets e volta `NEXT_PUBLIC_APP_URL` para `http://localhost:3000`
+- Reiniciar o web **só** com `.env` corrigido, sem `pnpm build`, quando mudar `NEXT_PUBLIC_*` (o Next embute essas vars no bundle; o processo pode validar URL antiga até rebuild)
+
+### `.env` e build
+
+Variáveis `NEXT_PUBLIC_*` entram no **build** (`pnpm build`). Se o `.env` estiver errado no momento do build, produção pode falhar com `Ambiente de produção incompleto` ou `NEXT_PUBLIC_APP_URL deve ser https://` **mesmo depois** de restaurar o `.env` no disco — até rodar `pnpm build` de novo com o arquivo certo.
+
+Ordem segura após editar `.env` (secrets ou URL pública):
+
+```bash
+cd /opt/grokapi
+pnpm build
+sudo systemctl restart manytalks-web manytalks-worker   # ou grokapi / grokapi-worker
+```
+
+Mantenha backup do `.env` **fora** do repositório e da VPS (ex.: cofre local + cópia em `/opt/grokapi/.env.backup` só como contingência rápida). Nunca versionar o arquivo real.

@@ -44,6 +44,7 @@ export function AudienceFiltersForm() {
     filterErr,
     listReady,
     scanning,
+    scanPaused,
     campaign,
     active,
     post,
@@ -91,16 +92,18 @@ export function AudienceFiltersForm() {
             : "Salvar"}
       </Button>
       <Button
-        disabled={Boolean(filterErr) || working !== null || scanning}
+        disabled={Boolean(filterErr) || working !== null || scanning || scanPaused}
         onClick={onSearchClick}
       >
         {scanning
           ? scanPct != null && scanPct > 0
             ? `Buscando… ${scanPct}%`
             : "Buscando…"
-          : listReady
-            ? "Buscar próximo lote"
-            : "Buscar contatos"}
+          : scanPaused
+            ? "Busca pausada"
+            : listReady
+              ? "Buscar próximo lote"
+              : "Buscar contatos"}
       </Button>
     </>,
     [
@@ -110,6 +113,7 @@ export function AudienceFiltersForm() {
       filterErr,
       working,
       scanning,
+      scanPaused,
       active,
       audienceName,
       filters.maxConversations,
@@ -205,11 +209,6 @@ export function AudienceFiltersForm() {
               onToggle={() => setFilters({ ...filters, useHeuristic: !filters.useHeuristic })}
             />
             <AudienceToggleChip
-              on={filters.whatsappOnly}
-              label="Só WhatsApp"
-              onToggle={() => setFilters({ ...filters, whatsappOnly: !filters.whatsappOnly })}
-            />
-            <AudienceToggleChip
               on={crmOn}
               label="Etiqueta ou kanban"
               onToggle={() => setCrmOn(!crmOn)}
@@ -235,10 +234,12 @@ export function AudienceFiltersForm() {
 
         {filterErr ? <p className="text-sm text-[var(--grokbott-danger)]">{filterErr}</p> : null}
         <p className="text-xs text-[var(--grokbott-text-secondary)]">
-          O limite é quantas conversas entram na lista (inbox + tipo). Com{" "}
+          Só entram conversas de WhatsApp. O limite é quantas conversas entram na lista (inbox e
+          tipo). Com{" "}
           <strong>Refinar com texto</strong>, lemos mais mensagens por conversa, priorizamos
           propostas e interesse sem fechamento, e só excluímos venda fechada de verdade, suporte
-          puro e recusa explícita. A busca pode demorar alguns minutos a mais.
+          puro e recusa explícita. A busca roda em segundo plano, em lotes, e pode ser pausada ou
+          cancelada. Em base grande pode levar mais tempo.
         </p>
         {active && listReady ? (
           <p className="text-xs text-[var(--grokbott-text-secondary)]">

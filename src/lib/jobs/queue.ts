@@ -94,6 +94,13 @@ export async function claimPendingJobs(limit = 5) {
   }, writeRetry);
 }
 
+export async function touchJobHeartbeat(id: string) {
+  await withSqliteRetry(
+    () => getDb().update(jobs).set({ runAt: nowIso() }).where(eq(jobs.id, id)),
+    writeRetry,
+  );
+}
+
 export async function completeJob(id: string) {
   await withSqliteRetry(
     () => getDb().update(jobs).set({ status: "done" }).where(eq(jobs.id, id)),

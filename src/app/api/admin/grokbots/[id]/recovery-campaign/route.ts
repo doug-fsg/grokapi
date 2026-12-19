@@ -35,6 +35,22 @@ import { sendAudienceActivatedToRuntime } from "@/lib/recovery/audience-activate
 import type { RecoveryPreviewMember } from "@/lib/recovery/filters";
 import { typicalMinutesForRecovery } from "@/lib/recovery/scan-progress";
 import { writeRecoveryScanProgress } from "@/lib/recovery/write-scan-progress";
+import { clearRecoveryScanProgress } from "@/lib/recovery/write-scan-progress";
+import {
+  cancelRecoveryScan,
+  pauseRecoveryScan,
+  recoveryScanIsBusy,
+  resumeRecoveryScan,
+} from "@/lib/recovery/scan-control";
+
+function publicScanProgress(raw: string | null): unknown {
+  if (!raw) return null;
+  const parsed = jsonParse<Record<string, unknown> | null>(raw, null);
+  if (!parsed || typeof parsed !== "object") return null;
+  const rest = { ...parsed };
+  delete rest.checkpoint;
+  return rest;
+}
 
 function relayModeFromBody(body: Record<string, unknown>): "exclusive" | "hybrid" {
   if (body.relay_mode === "hybrid") return "hybrid";
@@ -142,9 +158,7 @@ export async function GET(
       name: campaign.name ?? "Público",
       status: campaign.status,
       scan_status: campaign.scanStatus,
-      scan_progress: campaign.scanProgressJson
-        ? jsonParse(campaign.scanProgressJson, null)
-        : null,
+      scan_progress: publicScanProgress(campaign.scanProgressJson),
       scan_error: campaign.scanError,
       merge_policy: campaign.mergePolicy,
       relay_mode: audienceRelayMode(campaign),
@@ -208,7 +222,70 @@ export async function POST(
   const namePatch =
     body.name != null ? { name: String(body.name).trim() || "Público" } : {};
 
+  if (action === "pause_scan") {
+    try {
+      await pauseRecoveryScan({ grokbotId: id, campaignId: campaign.id });
+      return NextResponse.json({ ok: true, campaign_id: campaign.id, scan_status: "paused" });
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : "Falha ao pausar.", 400);
+    }
+  }
+
+  if (action === "cancel_scan") {
+    try {
+      await cancelRecoveryScan({ grokbotId: id, campaignId: campaign.id });
+      return NextResponse.json({ ok: true, campaign_id: campaign.id, scan_status: "cancelled" });
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : "Falha ao cancelar.", 400);
+    }
+  }
+
+  if (action === "resume_scan") {
+    try {
+      await resumeRecoveryScan({ grokbotId: id, campaignId: campaign.id });
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : "Falha ao continuar.", 400);
+    }
+    const resumeFilters = normalizeRecoveryFilters(campaign.filtersJson);
+    await writeRecoveryScanProgress(
+      campaign.id,
+      {
+        phase: "queued",
+        label: "Retomando busca…",
+        startedAt: nowIso(),
+        typicalMinutes: typicalMinutesForRecovery(
+          resumeFilters.useHeuristic,
+          resumeFilters.maxConversations,
+        ),
+        conversationsTarget: resumeFilters.maxConversations,
+      },
+      { force: true },
+    );
+    const { readRecoveryScanCheckpoint } = await import("@/lib/recovery/scan-checkpoint");
+    const { parseRecoveryScanProgress } = await import("@/lib/recovery/scan-progress");
+    const checkpoint = await readRecoveryScanCheckpoint(campaign.id);
+    const progress = campaign.scanProgressJson
+      ? parseRecoveryScanProgress(jsonParse(campaign.scanProgressJson, null))
+      : null;
+    const scanMode = checkpoint?.scanMode ?? progress?.scanMode ?? "fresh";
+    const filters = checkpoint?.filters ?? normalizeRecoveryFilters(campaign.filtersJson);
+    const mergePolicy =
+      checkpoint?.mergePolicy ?? (campaign.mergePolicy === "replace" ? "replace" : "merge");
+    await enqueueJob("build_recovery_cohort", {
+      grokbotId: id,
+      campaignId: campaign.id,
+      filters,
+      mergePolicy,
+      scanMode,
+      excludeConversationIds: checkpoint?.excludeConversationIds,
+    });
+    return NextResponse.json({ ok: true, campaign_id: campaign.id, enqueued: "build_recovery_cohort" });
+  }
+
   if (action === "scan" || action === "refresh") {
+    if (recoveryScanIsBusy(campaign.scanStatus)) {
+      return fail("Já existe uma busca em andamento. Pause, continue ou cancele antes.", 409);
+    }
     const filters = normalizeRecoveryFilters(body.filters ?? campaign.filtersJson);
     const assertErr = assertRecoveryFilters(filters);
     if (assertErr) return fail(assertErr, 400);
@@ -239,6 +316,7 @@ export async function POST(
       })
       .where(eq(recoveryCampaigns.id, campaign.id));
 
+    await clearRecoveryScanProgress(campaign.id);
     await writeRecoveryScanProgress(
       campaign.id,
       {
@@ -247,6 +325,7 @@ export async function POST(
         startedAt: ts,
         typicalMinutes,
         conversationsTarget: filters.maxConversations,
+        scanMode,
       },
       { force: true },
     );

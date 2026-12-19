@@ -13,11 +13,13 @@ import { cn } from "@/lib/utils";
 
 export function AudienceScanStatus({
   scanning,
+  paused,
   scanProgressRaw,
   compact,
   className,
 }: {
   scanning: boolean;
+  paused?: boolean;
   scanProgressRaw: unknown;
   compact?: boolean;
   className?: string;
@@ -31,13 +33,15 @@ export function AudienceScanStatus({
     return () => clearInterval(t);
   }, [scanning]);
 
-  if (!scanning) return null;
+  if (!scanning && !paused) return null;
 
   void tick;
 
   const percent = progress?.percent ?? 6;
   const elapsed = progress?.startedAt ? elapsedLabel(progress.startedAt) : null;
-  const headline = progress?.label || "Buscando conversas no ManyTalks…";
+  const headline =
+    progress?.label ||
+    (paused ? "Busca pausada. Você pode continuar depois." : "Buscando conversas no ManyTalks…");
   const sub =
     progress != null
       ? formatRecoveryProgressShort(progress)

@@ -99,6 +99,7 @@ export async function listConversationsMatching(opts: {
   max: number;
   whatsappOnly: boolean;
   resolvedInboxBug: boolean;
+  maxPages?: number;
   onPage?: (n: number, listed: number) => void | Promise<void>;
   shouldAbort?: () => Promise<void>;
 }): Promise<Record<string, unknown>[]> {
@@ -112,7 +113,10 @@ export async function listConversationsMatching(opts: {
     clientStatusFilter !== "all" && opts.labels.length === 0 && !opts.resolvedInboxBug;
   const apiStatus = opts.resolvedInboxBug || listViaAll ? "all" : opts.status;
 
-  const maxPages = Math.min(40, Math.max(8, Math.ceil(opts.max / 8)));
+  const maxPages =
+    opts.maxPages != null && Number.isFinite(opts.maxPages)
+      ? Math.max(1, Math.floor(opts.maxPages))
+      : Math.min(40, Math.max(8, Math.ceil(opts.max / 8)));
   while (conversations.length < opts.max && page <= maxPages) {
     await opts.shouldAbort?.();
     let raw: unknown;

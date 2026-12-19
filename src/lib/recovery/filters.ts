@@ -48,7 +48,7 @@ export function defaultRecoveryFilters(): RecoveryFilters {
     winStages: [],
     useHeuristic: true,
     crmMatch: "any",
-    whatsappOnly: false,
+    whatsappOnly: true,
   };
 }
 
@@ -90,7 +90,7 @@ export function normalizeRecoveryFilters(raw: unknown): RecoveryFilters {
     winStages: parseLabelList(o.winStages),
     useHeuristic: o.useHeuristic === undefined ? d.useHeuristic : Boolean(o.useHeuristic),
     crmMatch: o.crmMatch === "all" ? "all" : "any",
-    whatsappOnly: Boolean(o.whatsappOnly),
+    whatsappOnly: true,
   };
 }
 
@@ -105,6 +105,6 @@ export function recoveryFiltersLabel(f: RecoveryFilters): string {
   if (f.loseLabels.length) parts.push(`loseL:${f.loseLabels.join("+")}`);
   if (f.loseStages.length) parts.push(`loseS:${f.loseStages.join("+")}`);
   if (f.useHeuristic) parts.push("heur");
-  if (f.whatsappOnly) parts.push("wa");
+  parts.push("wa");
   return parts.join("|");
 }
