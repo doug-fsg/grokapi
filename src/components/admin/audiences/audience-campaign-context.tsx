@@ -15,7 +15,12 @@ import {
   type RecoveryFilters,
 } from "@/lib/recovery/filters";
 
-type Inbox = { id: number; name: string | null };
+type Inbox = {
+  id: number;
+  name: string | null;
+  kind?: "whatsapp" | "api";
+  configured?: boolean;
+};
 
 export type CampaignView = {
   id: string;

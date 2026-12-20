@@ -175,13 +175,18 @@ export function AudienceFiltersForm() {
                   })
                 }
               >
-                <option value="">Todas do bot</option>
+                <option value="">Todas (WhatsApp e API)</option>
                 {inboxes.map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name ?? i.id}
+                    {i.kind === "api" ? " · API" : ""}
+                    {i.configured ? " · no bot" : ""}
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-[var(--grokbott-text-secondary)]">
+                “no bot” = inbox ligada a este ManyTalks Bot.
+              </p>
             </div>
             <div className="space-y-3">
               <MaxContactsLabel max={filters.maxConversations} />
@@ -234,8 +239,8 @@ export function AudienceFiltersForm() {
 
         {filterErr ? <p className="text-sm text-[var(--grokbott-danger)]">{filterErr}</p> : null}
         <p className="text-xs text-[var(--grokbott-text-secondary)]">
-          Só entram conversas de WhatsApp. O limite é quantas conversas entram na lista (inbox e
-          tipo). Com{" "}
+          Entram conversas das inboxes WhatsApp e API da conta. O limite é quantas conversas entram
+          na lista (inbox e tipo). Com{" "}
           <strong>Refinar com texto</strong>, lemos mais mensagens por conversa, priorizamos
           propostas e interesse sem fechamento, e só excluímos venda fechada de verdade, suporte
           puro e recusa explícita. A busca roda em segundo plano, em lotes, e pode ser pausada ou

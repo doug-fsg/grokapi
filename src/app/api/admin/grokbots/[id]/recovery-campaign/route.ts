@@ -11,6 +11,10 @@ import {
 import { adminGrokbotGuard, fail } from "@/lib/admin/http";
 import { enqueueJob } from "@/lib/jobs/queue";
 import { createManytalksClient } from "@/lib/manytalks/client";
+import {
+  fallbackBotInboxOptions,
+  parseRecoveryInboxOptions,
+} from "@/lib/recovery/account-inboxes";
 import { unwrapLabelTitles } from "@/lib/manytalks/labels";
 import { manytalksTokenFromEnc } from "@/lib/manytalks/token";
 import { jsonParse, nowIso } from "@/lib/utils";
@@ -100,13 +104,15 @@ export async function GET(
     enrichPreviewMember(m, bot.manytalksBase, bot.manytalksAccountId),
   );
 
-  const inboxes = await getDb()
+  const botInboxes = await getDb()
     .select({
-      id: grokbotsInboxes.inboxId,
-      name: grokbotsInboxes.inboxName,
+      inboxId: grokbotsInboxes.inboxId,
+      inboxName: grokbotsInboxes.inboxName,
     })
     .from(grokbotsInboxes)
     .where(eq(grokbotsInboxes.grokbotId, id));
+  const configuredIds = new Set(botInboxes.map((i) => i.inboxId));
+  let inboxes = fallbackBotInboxOptions(botInboxes);
 
   const [cfg] = await getDb()
     .select({ kanbanJson: grokbotsConfig.kanbanJson })
@@ -117,23 +123,29 @@ export async function GET(
   const kanbanStages = Array.isArray(kanban.stages_allowed) ? kanban.stages_allowed : [];
 
   let accountLabels: string[] = [];
-  try {
-    const [secrets] = await getDb()
-      .select()
-      .from(grokbotsSecrets)
-      .where(eq(grokbotsSecrets.grokbotId, id))
-      .limit(1);
-    const token = manytalksTokenFromEnc(secrets?.manytalksTokenEnc);
-    if (token) {
-      const client = createManytalksClient({
-        base: bot.manytalksBase,
-        accountId: bot.manytalksAccountId,
-        token,
-      });
+  const [secrets] = await getDb()
+    .select()
+    .from(grokbotsSecrets)
+    .where(eq(grokbotsSecrets.grokbotId, id))
+    .limit(1);
+  const token = manytalksTokenFromEnc(secrets?.manytalksTokenEnc);
+  if (token) {
+    const client = createManytalksClient({
+      base: bot.manytalksBase,
+      accountId: bot.manytalksAccountId,
+      token,
+    });
+    try {
       accountLabels = unwrapLabelTitles(await client.listAccountLabels());
+    } catch {
+      accountLabels = [];
     }
-  } catch {
-    accountLabels = [];
+    try {
+      const parsed = parseRecoveryInboxOptions(await client.listInboxes(), configuredIds);
+      if (parsed.length) inboxes = parsed;
+    } catch {
+      /* mantém fallback das inboxes do bot */
+    }
   }
 
   const filters = campaign.filtersJson

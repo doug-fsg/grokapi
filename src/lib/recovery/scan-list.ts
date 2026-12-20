@@ -1,6 +1,10 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { grokbotsInboxes } from "@/lib/db/schema";
+import {
+  fallbackBotInboxOptions,
+  parseRecoveryInboxOptions,
+} from "@/lib/recovery/account-inboxes";
 import { touchJobHeartbeat } from "@/lib/jobs/queue";
 import type { createManytalksClient } from "@/lib/manytalks/client";
 import {
@@ -67,10 +71,21 @@ export async function listAndBuildCheckpoint(opts: {
   );
 
   const botInboxes = await getDb()
-    .select({ inboxId: grokbotsInboxes.inboxId })
+    .select({
+      inboxId: grokbotsInboxes.inboxId,
+      inboxName: grokbotsInboxes.inboxName,
+    })
     .from(grokbotsInboxes)
     .where(eq(grokbotsInboxes.grokbotId, opts.grokbotId));
-  const allowedInboxIds = new Set(botInboxes.map((i) => i.inboxId));
+  const configuredIds = new Set(botInboxes.map((i) => i.inboxId));
+  let accountInboxes = fallbackBotInboxOptions(botInboxes);
+  try {
+    accountInboxes = parseRecoveryInboxOptions(await opts.client.listInboxes(), configuredIds);
+    if (!accountInboxes.length) accountInboxes = fallbackBotInboxOptions(botInboxes);
+  } catch {
+    accountInboxes = fallbackBotInboxOptions(botInboxes);
+  }
+  const allowedInboxIds = new Set(accountInboxes.map((i) => i.id));
   const resolvedInboxBug = opts.filters.status === "resolved" && opts.filters.inboxId != null;
   const listCap = recoveryListCap({
     useHeuristic: opts.filters.useHeuristic,
@@ -86,7 +101,7 @@ export async function listAndBuildCheckpoint(opts: {
     allowedInboxIds,
     max: listCap,
     maxPages: recoveryListMaxPages(listCap),
-    whatsappOnly: opts.filters.whatsappOnly && allowedInboxIds.size === 0,
+    whatsappOnly: false,
     resolvedInboxBug,
     shouldAbort: async () => {
       if (opts.jobId) await touchJobHeartbeat(opts.jobId);
